@@ -9,3 +9,10 @@ frontend/dist/*
 
 # Wails writes this to detect frontend dependency changes between builds.
 frontend/package.json.md5
+
+# Local credentials. The smoke test reads ASB_CONNECTION_STRING from here;
+# a Service Bus connection string contains a live shared access key, so this
+# must never be committed.
+.env
+.env.*
+!.env.example

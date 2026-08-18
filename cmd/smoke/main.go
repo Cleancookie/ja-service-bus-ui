@@ -5,7 +5,11 @@
 // It reads the connection string from ASB_CONNECTION_STRING so the secret never
 // appears in a command line, shell history or process listing.
 //
-//	export ASB_CONNECTION_STRING='Endpoint=sb://...'
+// It also reads a .env file in the repo root if one is present, so the string
+// can be pasted once into a gitignored file instead of exported by hand:
+//
+//	ASB_CONNECTION_STRING=Endpoint=sb://...
+//
 //	go run ./cmd/smoke -topic alex-test-topic1 -subscription <name>
 //
 // Without -write it only reads, which is safe against any namespace.
@@ -20,6 +24,8 @@ import (
 	"time"
 
 	"asb-pro/internal/sb"
+
+	"github.com/joho/godotenv"
 )
 
 var failures int
@@ -31,10 +37,23 @@ func main() {
 	write := flag.Bool("write", false, "send and then delete a test message")
 	flag.Parse()
 
+	// A real environment variable wins over the file, so a one-off run can
+	// override whatever is in .env without editing it.
+	if os.Getenv("ASB_CONNECTION_STRING") == "" {
+		for _, candidate := range []string{".env", "../.env", "../../.env"} {
+			if err := godotenv.Load(candidate); err == nil {
+				fmt.Printf("  (loaded %s)\n", candidate)
+				break
+			}
+		}
+	}
+
 	connString := os.Getenv("ASB_CONNECTION_STRING")
 	if connString == "" {
-		fmt.Fprintln(os.Stderr, "ASB_CONNECTION_STRING is not set.")
-		fmt.Fprintln(os.Stderr, "  export ASB_CONNECTION_STRING='Endpoint=sb://<ns>.servicebus.windows.net/;SharedAccessKeyName=...;SharedAccessKey=...'")
+		fmt.Fprintln(os.Stderr, "ASB_CONNECTION_STRING is not set, and no .env file provided it.")
+		fmt.Fprintln(os.Stderr, "")
+		fmt.Fprintln(os.Stderr, "Create a .env file in the repo root (it is gitignored) containing:")
+		fmt.Fprintln(os.Stderr, "  ASB_CONNECTION_STRING=Endpoint=sb://<ns>.servicebus.windows.net/;SharedAccessKeyName=...;SharedAccessKey=...")
 		os.Exit(2)
 	}
 

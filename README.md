@@ -96,10 +96,12 @@ go test ./...          # unit tests, no credentials needed
 npm --prefix frontend run check
 ```
 
-Against a real namespace:
+Against a real namespace — copy `.env.example` to `.env` and fill in the
+connection string:
 
 ```bash
-export ASB_CONNECTION_STRING='Endpoint=sb://...'
+cp .env.example .env
+$EDITOR .env
 
 # read-only: connect, list, peek twice, check peek is non-destructive
 go run ./cmd/smoke -topic <topic>
@@ -108,8 +110,9 @@ go run ./cmd/smoke -topic <topic>
 go run ./cmd/smoke -topic <topic> -write
 ```
 
-The connection string is read from the environment so it never reaches a
-command line, shell history or process listing.
+`.env` is gitignored. The connection string is read from the environment or
+that file, never from a flag, so it stays out of shell history and process
+listings. An exported `ASB_CONNECTION_STRING` takes precedence over the file.
 
 ## Layout
 
