@@ -1,0 +1,206 @@
+<script lang="ts">
+  import { app, toast } from "./state.svelte";
+  import {
+    bytes,
+    describeValue,
+    fullTime,
+    relative,
+    stringifyValue,
+  } from "./format";
+
+  type Tab = "body" | "properties" | "system" | "raw";
+  let tab = $state<Tab>("body");
+
+  let m = $derived(app.detail);
+
+  let props = $derived(Object.entries(m?.applicationProperties ?? {}));
+
+  // The broker-set fields, in the order an operator tends to want them:
+  // identity first, then routing, then lifecycle.
+  let systemRows = $derived.by(() => {
+    if (!m) return [] as Array<[string, string, string?]>;
+
+    const rows: Array<[string, string, string?]> = [
+      ["Sequence number", String(m.sequenceNumber)],
+      ["Message ID", m.messageId],
+      ["Correlation ID", m.correlationId],
+      ["Subject (Label)", m.subject],
+      ["Content type", m.contentType],
+      ["Session ID", m.sessionId],
+      ["Partition key", m.partitionKey],
+      ["Reply to", m.replyTo],
+      ["Reply to session", m.replyToSessionId],
+      ["To", m.to],
+      ["Delivery count", String(m.deliveryCount)],
+      ["State", m.state],
+      ["Body size", bytes(m.bodySize)],
+      ["Time to live", m.timeToLive],
+    ];
+
+    if (m.enqueuedTime)
+      rows.push(["Enqueued", fullTime(m.enqueuedTime), relative(m.enqueuedTime)]);
+    if (m.expiresAt)
+      rows.push(["Expires", fullTime(m.expiresAt), relative(m.expiresAt)]);
+    if (m.scheduledEnqueueTime)
+      rows.push([
+        "Scheduled for",
+        fullTime(m.scheduledEnqueueTime),
+        relative(m.scheduledEnqueueTime),
+      ]);
+    if (m.lockedUntil)
+      rows.push([
+        "Locked until",
+        fullTime(m.lockedUntil),
+        relative(m.lockedUntil),
+      ]);
+    if (m.lockToken) rows.push(["Lock token", m.lockToken]);
+
+    if (m.deadLetterReason)
+      rows.push(["Dead-letter reason", m.deadLetterReason]);
+    if (m.deadLetterDescription)
+      rows.push(["Dead-letter description", m.deadLetterDescription]);
+    if (m.deadLetterSource) rows.push(["Dead-letter source", m.deadLetterSource]);
+
+    return rows;
+  });
+
+  let rawJson = $derived(m ? JSON.stringify(m, null, 2) : "");
+
+  async function copy(text: string, what: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("success", `Copied ${what}`);
+    } catch {
+      toast("error", "Clipboard is not available");
+    }
+  }
+</script>
+
+<div class="detail-pane">
+  {#if !m}
+    <div class="empty">
+      <div class="big">☰</div>
+      <div>Select a message</div>
+      <div class="hint">
+        Its payload, application properties and broker metadata appear here.
+      </div>
+    </div>
+  {:else}
+    <div class="tabs">
+      <div
+        class="tab"
+        class:active={tab === "body"}
+        role="button"
+        tabindex="0"
+        onclick={() => (tab = "body")}
+        onkeydown={(e) => e.key === "Enter" && (tab = "body")}
+      >
+        Body<span class="badge">{m.bodyKind}</span>
+      </div>
+      <div
+        class="tab"
+        class:active={tab === "properties"}
+        role="button"
+        tabindex="0"
+        onclick={() => (tab = "properties")}
+        onkeydown={(e) => e.key === "Enter" && (tab = "properties")}
+      >
+        Properties<span class="badge">{props.length}</span>
+      </div>
+      <div
+        class="tab"
+        class:active={tab === "system"}
+        role="button"
+        tabindex="0"
+        onclick={() => (tab = "system")}
+        onkeydown={(e) => e.key === "Enter" && (tab = "system")}
+      >
+        Broker
+      </div>
+      <div
+        class="tab"
+        class:active={tab === "raw"}
+        role="button"
+        tabindex="0"
+        onclick={() => (tab = "raw")}
+        onkeydown={(e) => e.key === "Enter" && (tab = "raw")}
+      >
+        Raw
+      </div>
+      <span style="flex:1"></span>
+      <button
+        class="ghost tiny"
+        style="margin:4px 6px"
+        onclick={() =>
+          copy(
+            tab === "raw" ? rawJson : tab === "body" ? m.body : rawJson,
+            tab === "body" ? "body" : "message JSON",
+          )}
+      >
+        Copy
+      </button>
+    </div>
+
+    <div class="detail-body">
+      {#if tab === "body"}
+        {#if m.bodyKind === "binary"}
+          <div class="callout warn">
+            This body is not valid UTF-8, so it is shown as base64.
+            {bytes(m.bodySize)} of binary.
+          </div>
+          <pre class="payload">{m.bodyBase64}</pre>
+        {:else if m.body === ""}
+          <div class="empty" style="padding:20px">
+            <div>Empty body</div>
+          </div>
+        {:else}
+          <pre class="payload">{m.body}</pre>
+        {/if}
+      {:else if tab === "properties"}
+        {#if props.length === 0}
+          <div class="empty" style="padding:20px">
+            <div>No application properties</div>
+            <div class="hint">
+              These are the custom key/value pairs a publisher attaches to a
+              message — the equivalent of HTTP headers. Subscription SQL filters
+              match on them.
+            </div>
+          </div>
+        {:else}
+          <table class="props">
+            <tbody>
+              {#each props as [k, v] (k)}
+                <tr>
+                  <td class="k">
+                    {k}<span class="type-tag">{describeValue(v)}</span>
+                  </td>
+                  <td class="v" class:empty={v === null || v === ""}>
+                    {v === null ? "null" : v === "" ? "(empty)" : stringifyValue(v)}
+                  </td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        {/if}
+      {:else if tab === "system"}
+        <table class="props">
+          <tbody>
+            {#each systemRows as [k, v, rel] (k)}
+              <tr>
+                <td class="k">{k}</td>
+                <td class="v" class:empty={!v}>
+                  {v || "—"}
+                  {#if rel}
+                    <span style="color:var(--dim)"> ({rel})</span>
+                  {/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      {:else}
+        <pre class="payload">{rawJson}</pre>
+      {/if}
+    </div>
+  {/if}
+</div>

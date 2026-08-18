@@ -1,0 +1,192 @@
+package sb
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
+	"github.com/Azure/azure-sdk-for-go/sdk/messaging/azservicebus"
+	"github.com/Azure/azure-sdk-for-go/sdk/messaging/azservicebus/admin"
+)
+
+func derefString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func derefBool(b *bool) bool { return b != nil && *b }
+
+func derefInt32(i *int32) int32 {
+	if i == nil {
+		return 0
+	}
+	return *i
+}
+
+func derefDuration(s *string) string { return derefString(s) }
+
+func derefStatus(s *admin.EntityStatus) string {
+	if s == nil {
+		return "Active"
+	}
+	return string(*s)
+}
+
+// friendlyErr unwraps the Azure error envelopes into something worth showing a
+// human. The raw errors are accurate but bury the useful line under HTTP noise.
+func friendlyErr(err error) error {
+	if err == nil {
+		return nil
+	}
+
+	var respErr *azcore.ResponseError
+	if errors.As(err, &respErr) {
+		switch respErr.StatusCode {
+		case 401:
+			return errors.New("unauthorized - the shared access key was rejected")
+		case 403:
+			return errors.New("forbidden - this policy lacks the required rights (Manage is needed to list entities)")
+		case 404:
+			return errors.New("not found - the entity does not exist in this namespace")
+		}
+		return fmt.Errorf("service bus returned %d %s", respErr.StatusCode, respErr.ErrorCode)
+	}
+
+	var sbErr *azservicebus.Error
+	if errors.As(err, &sbErr) {
+		switch sbErr.Code {
+		case azservicebus.CodeUnauthorizedAccess:
+			return errors.New("unauthorized - the shared access key lacks rights on this entity")
+		case azservicebus.CodeNotFound:
+			return errors.New("not found - the queue, topic or subscription does not exist")
+		case azservicebus.CodeLockLost:
+			return errors.New("the lock on this message expired before the operation completed")
+		case azservicebus.CodeTimeout:
+			return errors.New("the operation timed out")
+		}
+	}
+
+	// Auth failures against the management endpoint arrive as plain strings.
+	msg := err.Error()
+	if strings.Contains(msg, "401") && strings.Contains(strings.ToLower(msg), "unauthorized") {
+		return errors.New("unauthorized - the shared access key was rejected")
+	}
+	return err
+}
+
+// toMessage flattens a received message for the UI. locked reports whether the
+// caller holds a settleable lock on it, which is false for anything peeked.
+func toMessage(m *azservicebus.ReceivedMessage, locked bool) Message {
+	out := Message{
+		SequenceNumber: derefInt64(m.SequenceNumber),
+		MessageID:      m.MessageID,
+		CorrelationID:  derefString(m.CorrelationID),
+		Subject:        derefString(m.Subject),
+		ContentType:    derefString(m.ContentType),
+		SessionID:      derefString(m.SessionID),
+		PartitionKey:   derefString(m.PartitionKey),
+		ReplyTo:        derefString(m.ReplyTo),
+		ReplyToSession: derefString(m.ReplyToSessionID),
+		To:             derefString(m.To),
+		DeliveryCount:  m.DeliveryCount,
+		EnqueuedTime:   m.EnqueuedTime,
+		ExpiresAt:      m.ExpiresAt,
+		ScheduledFor:   m.ScheduledEnqueueTime,
+		LockedUntil:    m.LockedUntil,
+		State:          messageState(m.State),
+		Properties:     sanitiseProperties(m.ApplicationProperties),
+
+		DeadLetterReason:      derefString(m.DeadLetterReason),
+		DeadLetterDescription: derefString(m.DeadLetterErrorDescription),
+		DeadLetterSource:      derefString(m.DeadLetterSource),
+
+		Locked: locked,
+	}
+
+	if m.TimeToLive != nil {
+		out.TimeToLive = m.TimeToLive.String()
+	}
+	if locked {
+		out.LockToken = base64.StdEncoding.EncodeToString(m.LockToken[:])
+	}
+
+	out.BodySize = len(m.Body)
+	out.Body, out.BodyKind = decodeBody(m.Body)
+	if out.BodyKind == "binary" {
+		out.BodyBase64 = base64.StdEncoding.EncodeToString(m.Body)
+	}
+	return out
+}
+
+// decodeBody classifies the payload so the frontend can pick a renderer without
+// re-sniffing. JSON is pretty-printed here because doing it once in Go is
+// cheaper than doing it per-render in the webview.
+func decodeBody(body []byte) (string, string) {
+	if len(body) == 0 {
+		return "", "text"
+	}
+	if !utf8.Valid(body) {
+		return "", "binary"
+	}
+
+	trimmed := strings.TrimSpace(string(body))
+	if len(trimmed) > 0 && (trimmed[0] == '{' || trimmed[0] == '[') {
+		var parsed any
+		if err := json.Unmarshal([]byte(trimmed), &parsed); err == nil {
+			if pretty, err := json.MarshalIndent(parsed, "", "  "); err == nil {
+				return string(pretty), "json"
+			}
+		}
+	}
+	return string(body), "text"
+}
+
+// sanitiseProperties converts AMQP-native values that do not survive a JSON
+// round-trip into printable forms, so the properties table never shows nulls
+// for values that are really there.
+func sanitiseProperties(in map[string]any) map[string]any {
+	if in == nil {
+		return map[string]any{}
+	}
+	out := make(map[string]any, len(in))
+	for k, v := range in {
+		switch typed := v.(type) {
+		case []byte:
+			if utf8.Valid(typed) {
+				out[k] = string(typed)
+			} else {
+				out[k] = base64.StdEncoding.EncodeToString(typed)
+			}
+		case nil:
+			out[k] = nil
+		default:
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func messageState(s azservicebus.MessageState) string {
+	switch s {
+	case azservicebus.MessageStateActive:
+		return "active"
+	case azservicebus.MessageStateDeferred:
+		return "deferred"
+	case azservicebus.MessageStateScheduled:
+		return "scheduled"
+	}
+	return "active"
+}
+
+func derefInt64(i *int64) int64 {
+	if i == nil {
+		return 0
+	}
+	return *i
+}

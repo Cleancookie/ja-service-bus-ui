@@ -1,0 +1,11 @@
+build/bin
+node_modules
+
+# The compiled frontend is a build artefact, but main.go embeds this directory
+# with //go:embed - so the placeholder must survive a clone or `go build` fails
+# before the frontend has ever been built.
+frontend/dist/*
+!frontend/dist/.gitkeep
+
+# Wails writes this to detect frontend dependency changes between builds.
+frontend/package.json.md5
