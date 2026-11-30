@@ -42,6 +42,10 @@ export function GetCounts(arg1) {
   return window['go']['main']['App']['GetCounts'](arg1);
 }
 
+export function GetSettings() {
+  return window['go']['main']['App']['GetSettings']();
+}
+
 export function HeldMessages(arg1) {
   return window['go']['main']['App']['HeldMessages'](arg1);
 }
@@ -92,6 +96,10 @@ export function RenewLocks(arg1, arg2) {
 
 export function ResubmitMessages(arg1, arg2, arg3) {
   return window['go']['main']['App']['ResubmitMessages'](arg1, arg2, arg3);
+}
+
+export function SaveSettings(arg1) {
+  return window['go']['main']['App']['SaveSettings'](arg1);
 }
 
 export function SaveTemplate(arg1) {

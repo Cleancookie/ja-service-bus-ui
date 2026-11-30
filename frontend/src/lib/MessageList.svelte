@@ -155,7 +155,7 @@
     </div>
   {:else}
     <div
-      style="padding:10px;text-align:center;color:var(--dim);font-size:11px"
+      style="padding:10px;text-align:center;color:var(--dim)"
     >
       End of entity — {app.messages.length} loaded
     </div>

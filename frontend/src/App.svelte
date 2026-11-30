@@ -2,7 +2,7 @@
   import { EventsOn } from "../wailsjs/runtime/runtime";
   import * as api from "./lib/api";
   import { app, resetMessages, toast, withBusy } from "./lib/state.svelte";
-  import { entries, findNamespace, restore, revealEntry, tree, type Entry, type Selection } from "./lib/tree.svelte";
+  import { entries, findNamespace, reload, restore, revealEntry, tree, type Entry, type Selection } from "./lib/tree.svelte";
   import { count } from "./lib/format";
   import { entityLabel, type EntityRef, type ResubmitOptions } from "./lib/types";
 
@@ -12,6 +12,9 @@
   import ResubmitDialog from "./lib/ResubmitDialog.svelte";
   import RulesDialog from "./lib/RulesDialog.svelte";
   import SendDialog from "./lib/SendDialog.svelte";
+  import SettingsDialog from "./lib/SettingsDialog.svelte";
+  import { dispatchKey, registerHandlers, runCommand } from "./lib/commands";
+  import { loadSettings, zoomBy, zoomReset } from "./lib/settings.svelte";
   import GoTo from "./lib/GoTo.svelte";
   import Sidebar from "./lib/Sidebar.svelte";
   import SignIn from "./lib/SignIn.svelte";
@@ -25,7 +28,8 @@
     | { kind: "resubmit" }
     | { kind: "delete" }
     | { kind: "deadletter" }
-    | { kind: "purge" };
+    | { kind: "purge" }
+    | { kind: "settings" };
 
   let dialog = $state<Dialog>({ kind: "none" });
   let scanLimit = $state(1000);
@@ -44,7 +48,7 @@
     return app.selected.deadLetter ? app.counts.deadLetter : app.counts.active;
   });
 
-  let goTo = $state(false);
+  let palette = $state<null | "go" | "run">(null);
 
   let current = $derived.by(() => {
     const sel = app.selected;
@@ -57,17 +61,46 @@
   let crumbs = $derived(current?.parts ?? []);
 
   function pick(e: Entry) {
-    goTo = false;
+    palette = null;
     selectEntity(e.sel);
     revealEntry(e);
   }
 
   function onwindowkeydown(e: KeyboardEvent) {
-    if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "p") {
-      e.preventDefault();
-      if (app.auth.signedIn) goTo = !goTo;
-    }
+    dispatchKey(e, palette !== null || dialog.kind !== "none");
   }
+
+  function togglePalette(mode: "go" | "run") {
+    palette = palette === mode ? null : mode;
+  }
+
+  $effect(() =>
+    registerHandlers({
+      "palette:go": () => togglePalette("go"),
+      "palette:run": () => togglePalette("run"),
+      "app:settings": () => {
+        palette = null;
+        dialog = dialog.kind === "settings" ? { kind: "none" } : { kind: "settings" };
+      },
+      "messages:refresh": refresh,
+      "messages:toggle-dlq": () => app.selected && setDeadLetter(!app.selected.deadLetter),
+      "tree:reload": () => void reload(),
+      "sidebar:filter": () => {
+        const el = document.querySelector<HTMLInputElement>(".sidebar .search");
+        el?.focus();
+        el?.select();
+      },
+      "message:send": () => (dialog = { kind: "send" }),
+      "zoom:in": () => zoomBy(1),
+      "zoom:out": () => zoomBy(-1),
+      "zoom:reset": zoomReset,
+      "app:signout": () => void signOut(),
+    }),
+  );
+
+  $effect(() => {
+    void loadSettings();
+  });
 
   // Independent of sign-in: the release check needs no Azure session.
   $effect(() => {
@@ -385,6 +418,7 @@
     <span class="ns" title={app.auth.tenantId}>{app.auth.account}</span>
     <button class="ghost tiny" onclick={signOut}>Sign out</button>
   {/if}
+  <button class="ghost tiny" onclick={() => (dialog = { kind: "settings" })} title="Settings (Ctrl+,)" aria-label="Settings">⚙</button>
 </div>
 
 {#if !app.authChecked}
@@ -630,8 +664,22 @@
   </ConfirmDialog>
 {/if}
 
-{#if goTo}
-  <GoTo onpick={pick} onclose={() => (goTo = false)} />
+{#if dialog.kind === "settings"}
+  <SettingsDialog onclose={() => (dialog = { kind: "none" })} />
+{/if}
+
+{#if palette}
+  {#key palette}
+    <GoTo
+      mode={palette}
+      onpick={pick}
+      onrun={(id) => {
+        palette = null;
+        runCommand(id);
+      }}
+      onclose={() => (palette = null)}
+    />
+  {/key}
 {/if}
 
 <Toasts />

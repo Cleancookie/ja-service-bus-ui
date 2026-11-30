@@ -112,6 +112,24 @@ export namespace azure {
 
 export namespace config {
 	
+	export class Settings {
+	    theme: string;
+	    fontSizePx: number;
+	    animationScale?: number;
+	    hotkeys: Record<string, Array<string>>;
+	
+	    static createFrom(source: any = {}) {
+	        return new Settings(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.theme = source["theme"];
+	        this.fontSizePx = source["fontSizePx"];
+	        this.animationScale = source["animationScale"];
+	        this.hotkeys = source["hotkeys"];
+	    }
+	}
 	export class Template {
 	    name: string;
 	    description: string;

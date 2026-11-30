@@ -25,6 +25,8 @@ export function DownloadUpdate():Promise<selfupdate.Release>;
 
 export function GetCounts(arg1:sb.EntityRef):Promise<sb.Counts>;
 
+export function GetSettings():Promise<config.Settings>;
+
 export function HeldMessages(arg1:sb.EntityRef):Promise<Array<sb.Message>>;
 
 export function ListEntities(arg1:string):Promise<azure.Entities>;
@@ -50,6 +52,8 @@ export function ReleaseLocks(arg1:sb.EntityRef):Promise<void>;
 export function RenewLocks(arg1:sb.EntityRef,arg2:Array<number>):Promise<sb.OpResult>;
 
 export function ResubmitMessages(arg1:sb.EntityRef,arg2:Array<number>,arg3:sb.ResubmitOptions):Promise<sb.TargetedResult>;
+
+export function SaveSettings(arg1:config.Settings):Promise<config.Settings>;
 
 export function SaveTemplate(arg1:config.Template):Promise<void>;
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -36,6 +37,7 @@ type App struct {
 	cache     *azure.Cache
 	logPath   string
 	templates *config.TemplateStore
+	settings  *config.SettingsStore
 
 	// storeErr records a failure to open the template store. It is reported to
 	// the UI rather than fataled, because browsing works without templates.
@@ -80,6 +82,15 @@ func NewApp(dir, logPath string) (*App, error) {
 	} else {
 		app.templates = templates
 	}
+	settings, err := config.OpenSettings(dir)
+	if err != nil {
+		// A corrupt file must not block the app: keep it aside and start fresh.
+		bad := filepath.Join(dir, "settings.json")
+		slog.Warn("settings unreadable, moved aside", "error", err, "file", bad+".bad")
+		_ = os.Rename(bad, bad+".bad")
+		settings, _ = config.OpenSettings(dir)
+	}
+	app.settings = settings
 	return app, nil
 }
 
@@ -521,6 +532,14 @@ func (a *App) SendBatch(opts sb.SendOptions, count int) (string, error) {
 
 	a.emitStale(nil, ref)
 	return fmt.Sprintf("sent %d messages to %s", sent, opts.Entity), nil
+}
+
+// --- settings -------------------------------------------------------------
+
+func (a *App) GetSettings() config.Settings { return a.settings.Get() }
+
+func (a *App) SaveSettings(v config.Settings) (config.Settings, error) {
+	return a.settings.Set(v)
 }
 
 // --- templates ------------------------------------------------------------

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app, dismissToast } from "./state.svelte";
+  import { hud } from "./settings.svelte";
 </script>
 
 <div class="toasts">
@@ -17,3 +18,5 @@
     </div>
   {/each}
 </div>
+
+{#if hud.text}<div class="zoom-hud" role="status">{hud.text}</div>{/if}

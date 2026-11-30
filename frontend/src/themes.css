@@ -1,0 +1,433 @@
+/* Themes ported verbatim from ja-database-ui (frontend/src/index.css) so the two tools share one palette.
+   Sherbet is the bare :root block; every other theme re-declares the same properties. */
+:root {
+  /* Paper, panels, and the surfaces that float above them. */
+  --color-bg: #fbfaff;
+  --color-panel: #f0ecfa;
+  --color-elevated: #ffffff;
+  /* Zebra striping. Opaque, because the grid rows sit over the page gradient
+     and a translucent stripe would band with it. */
+  --color-row-alt: #f6f3fd;
+  /* The modal scrim. Plum rather than black — black over pastel reads as a
+     hole punched in the page. */
+  --color-scrim: rgba(59, 53, 85, 0.32);
+
+  --color-border: #e8e2f5;
+  --color-border-strong: #cdc3e6;
+
+  /* Ink. Deep plum-grey; true black is too hard against paper this warm. */
+  --color-text: #3b3555;
+  --color-muted: #6d6690;
+  --color-faint: #9c95b8;
+
+  /* Periwinkle carries every "this one" — selection, focus, sort, match. */
+  --color-accent: #7a68e8;
+  /* The wash form of the accent, used as a background at partial opacity for
+     selected rows and highlighted menu items, and at full opacity behind
+     ::selection. So it has to stay readable under `--color-text`: on a dark
+     theme this is a tinted near-background, not a bright accent. */
+  --color-accent-dim: #cec3fb;
+  /* Ink for text sitting *on* a filled accent or danger button. Not always
+     white — a light theme's accent is dark, a dark theme's is bright. */
+  --color-on-accent: #ffffff;
+
+  /* Status. Pastel-adjacent but darkened enough to be legible as text on
+     paper. */
+  --color-danger: #dd5c78;
+  --color-success: #2fa27c;
+  --color-warn: #c2801e;
+  /* Opaque wash forms, the same relationship `--color-accent-dim` has to
+     `--color-accent`. These used to be the status colour at /10–/20, which let
+     the page gradient through and made an error toast look see-through; each is
+     now that blend baked flat against the theme's own surface. */
+  --color-danger-dim: #faeaef;
+  --color-warn-dim: #f2e8dd;
+
+  /* Decorative pastels. Not semantic — these are for the small moments where
+     a bit of colour is the whole point (connection dots, object kinds). */
+  --color-mint: #a8e6cf;
+  --color-sky: #b5dcff;
+  --color-lilac: #d6c9ff;
+  --color-blush: #ffc0cb;
+  --color-peach: #ffd3b6;
+  --color-lemon: #ffe9a8;
+
+  --font-sans: 'Nunito Variable', 'Nunito', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'JetBrains Mono', Menlo, Consolas, monospace;
+
+  /*
+   * Corners.
+   *
+   * The whole radius scale is inflated rather than sprinkling `rounded-xl`
+   * through the components — same trick as the type scale below. A `rounded`
+   * written months ago gets the new softness for free, and nothing can drift.
+   */
+  --radius-xs: 0.3rem;
+  --radius-sm: 0.45rem;
+  --radius-md: 0.6rem;
+  --radius-lg: 0.85rem;
+  --radius-xl: 1.1rem;
+  --radius-2xl: 1.4rem;
+  --radius-3xl: 1.8rem;
+  --radius-4xl: 2.2rem;
+
+  /*
+   * Shadows are tinted, never grey. A neutral shadow over a warm page reads as
+   * dirt; tinting it towards the theme keeps the surface feeling lit. Dark
+   * themes push this towards black instead, where a tint would look like haze.
+   *
+   * The scale is derived from one colour so a theme overrides `--color-shadow`
+   * and gets all six. The alphas are baked into the colour, so the elevation
+   * ramp lives in the opacity of each step below.
+   */
+  --color-shadow: 88 75 145;
+  --shadow-xs: 0 1px 2px rgb(var(--color-shadow) / 0.06);
+  --shadow-sm: 0 1px 3px rgb(var(--color-shadow) / 0.08);
+  --shadow-md: 0 4px 12px rgb(var(--color-shadow) / 0.1);
+  --shadow-lg: 0 10px 26px rgb(var(--color-shadow) / 0.14);
+  --shadow-xl: 0 18px 40px rgb(var(--color-shadow) / 0.16);
+  --shadow-2xl: 0 26px 60px rgb(var(--color-shadow) / 0.2);
+  /* Same trick for the focus halo, which is the accent at low alpha. */
+  --color-accent-rgb: 122 104 232;
+
+  /*
+   * The three washes painted behind everything (see `body::before`). A whole
+   * `background` shorthand rather than three colours, because a theme may want
+   * a different number of them, or none at all.
+   */
+  --app-wash:
+    radial-gradient(60rem 40rem at 12% -10%, rgb(180 160 255 / 0.16), transparent 70%),
+    radial-gradient(50rem 36rem at 105% 8%, rgb(150 220 255 / 0.14), transparent 70%),
+    radial-gradient(46rem 34rem at 70% 108%, rgb(255 195 205 / 0.13), transparent 70%);
+
+  /* Light themes get dark form controls and scrollbars from the platform, dark
+     themes the reverse. Set per theme so the browser's own widgets follow. */
+  --app-color-scheme: light;
+
+  /*
+   * Two curves, and they mean different things. `snap` is the workhorse —
+   * fast out of the gate, settled by the end, used for anything that happens
+   * because the pointer moved. `spring` overshoots, so it is reserved for
+   * things that *appear*: dialogs, menus, toasts. Overshoot on a hover state
+   * reads as the interface being unsure of itself.
+   */
+  --ease-snap: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+
+  /* Default; settings.svelte.ts overrides it inline on <html>. */
+  --motion: 1;
+}
+
+/*
+ * Gruvbox Dark.
+ *
+ * The retro-groove palette: warm dark browns rather than the blue-blacks most
+ * dark themes reach for, with the signature yellow carrying the accent. Its
+ * status colours are already loud enough to read on this background, so unlike
+ * Sherbet they are used unmodified.
+ */
+:root[data-theme='gruvbox-dark'] {
+  --color-bg: #282828;
+  --color-panel: #1f2223;
+  --color-elevated: #32302f;
+  --color-row-alt: #2e2d2b;
+  --color-scrim: rgb(15 14 12 / 0.55);
+
+  --color-border: #3c3836;
+  --color-border-strong: #504945;
+
+  --color-text: #ebdbb2;
+  --color-muted: #bdae93;
+  --color-faint: #928374;
+
+  --color-accent: #fabd2f;
+  /* Dark themes invert what "dim" means: a bright yellow behind ::selection
+     would swallow the cream text, so this is a yellow-cast background tone. */
+  --color-accent-dim: #574a2b;
+  --color-on-accent: #282828;
+  --color-accent-rgb: 250 189 47;
+
+  --color-danger: #fb4934;
+  --color-success: #b8bb26;
+  --color-warn: #fe8019;
+  --color-danger-dim: #4a3330;
+  --color-warn-dim: #513c2c;
+
+  --color-mint: #8ec07c;
+  --color-sky: #83a598;
+  --color-lilac: #d3869b;
+  --color-blush: #e07b8f;
+  --color-peach: #fe8019;
+  --color-lemon: #fabd2f;
+
+  /* Near-black. A tinted shadow on a dark surface reads as fog, not depth. */
+  --color-shadow: 0 0 0;
+  --app-wash:
+    radial-gradient(60rem 40rem at 12% -10%, rgb(250 189 47 / 0.05), transparent 70%),
+    radial-gradient(50rem 36rem at 105% 8%, rgb(131 165 152 / 0.05), transparent 70%);
+  --app-color-scheme: dark;
+}
+
+/*
+ * Gruvbox Light. The same hues over its cream paper — the light mode for
+ * people who want the palette but not a dark room.
+ */
+:root[data-theme='gruvbox-light'] {
+  --color-bg: #fbf1c7;
+  --color-panel: #f2e5bc;
+  --color-elevated: #f9f5d7;
+  --color-row-alt: #f4ead0;
+  --color-scrim: rgb(60 56 54 / 0.32);
+
+  --color-border: #ebdbb2;
+  --color-border-strong: #d5c4a1;
+
+  --color-text: #3c3836;
+  --color-muted: #665c54;
+  --color-faint: #928374;
+
+  /* The dark end of gruvbox's yellow, taken a shade further down than the
+     palette's own #b57614: that one lands at 3.3:1 on cream, both as text and
+     under the cream label of a filled button. This clears 4.5:1 on each. */
+  --color-accent: #96600e;
+  --color-accent-dim: #ecd9a4;
+  --color-on-accent: #fbf1c7;
+  --color-accent-rgb: 150 96 14;
+
+  --color-danger: #9d0006;
+  --color-success: #79740e;
+  --color-warn: #af3a03;
+  /* Cream paper takes a red wash towards tan, so these are pushed a little
+     further towards their own hue than a straight blend would land. */
+  --color-danger-dim: #f7ddd3;
+  --color-warn-dim: #f5ddc4;
+
+  --color-mint: #689d6a;
+  --color-sky: #458588;
+  --color-lilac: #8f3f71;
+  --color-blush: #cc241d;
+  --color-peach: #d65d0e;
+  --color-lemon: #d79921;
+
+  --color-shadow: 124 111 100;
+  --app-wash:
+    radial-gradient(60rem 40rem at 12% -10%, rgb(215 153 33 / 0.1), transparent 70%),
+    radial-gradient(50rem 36rem at 105% 8%, rgb(104 157 106 / 0.08), transparent 70%);
+  --app-color-scheme: light;
+}
+
+/*
+ * One Dark. Atom's palette — cool blue-grey surfaces, and the accent is its
+ * blue rather than a yellow, which makes selection read as a highlight instead
+ * of a warning.
+ */
+:root[data-theme='one-dark'] {
+  --color-bg: #282c34;
+  --color-panel: #21252b;
+  --color-elevated: #2c313a;
+  --color-row-alt: #2f343d;
+  --color-scrim: rgb(12 14 18 / 0.55);
+
+  --color-border: #3a4049;
+  --color-border-strong: #4b5263;
+
+  --color-text: #c3cad6;
+  --color-muted: #9aa2af;
+  --color-faint: #6f7787;
+
+  --color-accent: #61afef;
+  --color-accent-dim: #33455c;
+  --color-on-accent: #282c34;
+  --color-accent-rgb: 97 175 239;
+
+  --color-danger: #e06c75;
+  --color-success: #98c379;
+  --color-warn: #e5c07b;
+  --color-danger-dim: #453942;
+  --color-warn-dim: #464543;
+
+  --color-mint: #56b6c2;
+  --color-sky: #61afef;
+  --color-lilac: #c678dd;
+  --color-blush: #e06c75;
+  --color-peach: #d19a66;
+  --color-lemon: #e5c07b;
+
+  --color-shadow: 0 0 0;
+  --app-wash:
+    radial-gradient(60rem 40rem at 12% -10%, rgb(97 175 239 / 0.06), transparent 70%),
+    radial-gradient(46rem 34rem at 70% 108%, rgb(198 120 221 / 0.05), transparent 70%);
+  --app-color-scheme: dark;
+}
+
+/*
+ * Catppuccin Latte. Soft lavender paper, the light flavour.
+ * Mauve is the accent; surfaces are the flavour's base, mantle and surface0.
+ */
+:root[data-theme='catppuccin-latte'] {
+  --color-bg: #eff1f5;
+  --color-panel: #e6e9ef;
+  --color-elevated: #f8f9fb;
+  --color-row-alt: #ebedf2;
+  --color-scrim: rgb(76 79 105 / 0.32);
+
+  --color-border: #ccd0da;
+  --color-border-strong: #bcc0cc;
+
+  --color-text: #4c4f69;
+  --color-muted: #6c6f85;
+  --color-faint: #8c8fa1;
+
+  --color-accent: #8839ef;
+  --color-accent-dim: #d8c9f4;
+  --color-on-accent: #eff1f5;
+  --color-accent-rgb: 136 57 239;
+
+  --color-danger: #d20f39;
+  --color-success: #3a9027;
+  --color-warn: #a56915;
+  --color-danger-dim: #ecd6de;
+  --color-warn-dim: #e5ded6;
+
+  --color-mint: #179299;
+  --color-sky: #04a5e5;
+  --color-lilac: #7287fd;
+  --color-blush: #ea76cb;
+  --color-peach: #fe640b;
+  --color-lemon: #df8e1d;
+
+  --color-shadow: 76 79 105;
+  --app-wash:
+    radial-gradient(60rem 40rem at 12% -10%, rgb(136 57 239 / 0.1), transparent 70%),
+    radial-gradient(50rem 36rem at 105% 8%, rgb(30 102 245 / 0.08), transparent 70%);
+  --app-color-scheme: light;
+}
+
+/*
+ * Catppuccin Frappé. Muted blue-grey, the gentle dark.
+ * Mauve is the accent; surfaces are the flavour's base, mantle and surface0.
+ */
+:root[data-theme='catppuccin-frappe'] {
+  --color-bg: #303446;
+  --color-panel: #292c3c;
+  --color-elevated: #414559;
+  --color-row-alt: #35394c;
+  --color-scrim: rgb(35 38 52 / 0.6);
+
+  --color-border: #51576d;
+  --color-border-strong: #626880;
+
+  --color-text: #c6d0f5;
+  --color-muted: #a5adce;
+  --color-faint: #737994;
+
+  --color-accent: #ca9ee6;
+  --color-accent-dim: #5b5273;
+  --color-on-accent: #232634;
+  --color-accent-rgb: 202 158 230;
+
+  --color-danger: #e78284;
+  --color-success: #a6d189;
+  --color-warn: #e5c890;
+  --color-danger-dim: #554452;
+  --color-warn-dim: #514f53;
+
+  --color-mint: #81c8be;
+  --color-sky: #99d1db;
+  --color-lilac: #babbf1;
+  --color-blush: #f4b8e4;
+  --color-peach: #ef9f76;
+  --color-lemon: #e5c890;
+
+  --color-shadow: 0 0 0;
+  --app-wash:
+    radial-gradient(60rem 40rem at 12% -10%, rgb(202 158 230 / 0.06), transparent 70%),
+    radial-gradient(50rem 36rem at 105% 8%, rgb(140 170 238 / 0.05), transparent 70%);
+  --app-color-scheme: dark;
+}
+
+/*
+ * Catppuccin Macchiato. Deeper slate, a dim middle ground.
+ * Mauve is the accent; surfaces are the flavour's base, mantle and surface0.
+ */
+:root[data-theme='catppuccin-macchiato'] {
+  --color-bg: #24273a;
+  --color-panel: #1e2030;
+  --color-elevated: #363a4f;
+  --color-row-alt: #292d40;
+  --color-scrim: rgb(24 25 38 / 0.6);
+
+  --color-border: #494d64;
+  --color-border-strong: #5b6078;
+
+  --color-text: #cad3f5;
+  --color-muted: #a5adcb;
+  --color-faint: #6e738d;
+
+  --color-accent: #c6a0f6;
+  --color-accent-dim: #51496f;
+  --color-on-accent: #181926;
+  --color-accent-rgb: 198 160 246;
+
+  --color-danger: #ed8796;
+  --color-success: #a6da95;
+  --color-warn: #eed49f;
+  --color-danger-dim: #4c3a4c;
+  --color-warn-dim: #48464c;
+
+  --color-mint: #8bd5ca;
+  --color-sky: #91d7e3;
+  --color-lilac: #b7bdf8;
+  --color-blush: #f5bde6;
+  --color-peach: #f5a97f;
+  --color-lemon: #eed49f;
+
+  --color-shadow: 0 0 0;
+  --app-wash:
+    radial-gradient(60rem 40rem at 12% -10%, rgb(198 160 246 / 0.06), transparent 70%),
+    radial-gradient(50rem 36rem at 105% 8%, rgb(138 173 244 / 0.05), transparent 70%);
+  --app-color-scheme: dark;
+}
+
+/*
+ * Catppuccin Mocha. The darkest flavour, mauve on charcoal.
+ * Mauve is the accent; surfaces are the flavour's base, mantle and surface0.
+ */
+:root[data-theme='catppuccin-mocha'] {
+  --color-bg: #1e1e2e;
+  --color-panel: #181825;
+  --color-elevated: #313244;
+  --color-row-alt: #242435;
+  --color-scrim: rgb(17 17 27 / 0.6);
+
+  --color-border: #45475a;
+  --color-border-strong: #585b70;
+
+  --color-text: #cdd6f4;
+  --color-muted: #a6adc8;
+  --color-faint: #6c7086;
+
+  --color-accent: #cba6f7;
+  --color-accent-dim: #4e4466;
+  --color-on-accent: #11111b;
+  --color-accent-rgb: 203 166 247;
+
+  --color-danger: #f38ba8;
+  --color-success: #a6e3a1;
+  --color-warn: #f9e2af;
+  --color-danger-dim: #493446;
+  --color-warn-dim: #454145;
+
+  --color-mint: #94e2d5;
+  --color-sky: #89dceb;
+  --color-lilac: #b4befe;
+  --color-blush: #f5c2e7;
+  --color-peach: #fab387;
+  --color-lemon: #f9e2af;
+
+  --color-shadow: 0 0 0;
+  --app-wash:
+    radial-gradient(60rem 40rem at 12% -10%, rgb(203 166 247 / 0.06), transparent 70%),
+    radial-gradient(50rem 36rem at 105% 8%, rgb(137 180 250 / 0.05), transparent 70%);
+  --app-color-scheme: dark;
+}
