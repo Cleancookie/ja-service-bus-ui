@@ -73,6 +73,19 @@ macOS Keychain, Linux Secret Service). Where no keyring exists — headless Linu
 WSL — the app says so and will only fall back to a plaintext file with explicit
 consent.
 
+## Install / update
+
+1. Download `asb-pro.exe` from the [latest GitHub release](https://github.com/Cleancookie/asb-pro/releases/latest).
+2. Run it from a user-writable folder such as `%LOCALAPPDATA%\Programs\asb-pro`,
+   not Program Files: the app replaces its own exe when it updates.
+3. The exe is unsigned, so SmartScreen warns on first run: **More info -> Run anyway**.
+
+Updates are in-app. The app checks for a newer release on launch, offers a
+Download, then Restart. The download is verified against the release's `SHA256SUMS`.
+
+Releasing: from a clean `main`, run `make release` (or `V=v1.2.3 make release`).
+It tags, pushes, and the `release` workflow builds and publishes the exe.
+
 ## Building
 
 ```bash
