@@ -231,7 +231,7 @@ func (m *Manager) Resubmit(ctx context.Context, ref EntityRef, sequenceNumbers [
 		return nil, errors.New("no messages selected")
 	}
 
-	client, _, err := m.clients()
+	client, err := m.conn()
 	if err != nil {
 		return nil, err
 	}
@@ -384,6 +384,7 @@ func replayCopy(src *azservicebus.ReceivedMessage) *azservicebus.Message {
 
 // SendOptions describes a message composed in the UI.
 type SendOptions struct {
+	Namespace     string         `json:"namespace"`
 	Entity        string         `json:"entity"`
 	Body          string         `json:"body"`
 	ContentType   string         `json:"contentType"`
@@ -399,11 +400,14 @@ type SendOptions struct {
 // Send publishes a message, which is what makes the app usable for reproducing
 // a bug rather than only inspecting one.
 func (m *Manager) Send(ctx context.Context, opts SendOptions) (string, error) {
+	if opts.Namespace == "" {
+		return "", errors.New("no namespace given")
+	}
 	if opts.Entity == "" {
 		return "", errors.New("no target queue or topic given")
 	}
 
-	client, _, err := m.clients()
+	client, err := m.conn()
 	if err != nil {
 		return "", err
 	}

@@ -2,6 +2,11 @@ package main
 
 import (
 	"embed"
+	"log/slog"
+	"os"
+
+	"asb-pro/internal/azure"
+	"asb-pro/internal/logging"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -13,9 +18,21 @@ import (
 var assets embed.FS
 
 func main() {
-	app := NewApp()
+	dir, err := azure.Dir()
+	if err != nil {
+		println("Error:", err.Error())
+		os.Exit(1)
+	}
+	logPath := logging.Setup(dir)
+	slog.Info("asb-pro starting", "log", logPath)
 
-	err := wails.Run(&options.App{
+	app, err := NewApp(dir, logPath)
+	if err != nil {
+		slog.Error("startup failed", "error", err)
+		os.Exit(1)
+	}
+
+	err = wails.Run(&options.App{
 		Title:     "asb-pro",
 		Width:     1440,
 		Height:    900,
@@ -40,6 +57,6 @@ func main() {
 	})
 
 	if err != nil {
-		println("Error:", err.Error())
+		slog.Error("wails exited", "error", err)
 	}
 }

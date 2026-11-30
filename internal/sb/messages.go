@@ -19,9 +19,9 @@ const maxScanBatch = 250
 // genuinely separate message store.
 func (r EntityRef) key() string {
 	if r.Kind == KindQueue {
-		return fmt.Sprintf("q:%s:%t", r.Name, r.DeadLetter)
+		return fmt.Sprintf("%s|q:%s:%t", r.Namespace, r.Name, r.DeadLetter)
 	}
-	return fmt.Sprintf("s:%s/%s:%t", r.Topic, r.Name, r.DeadLetter)
+	return fmt.Sprintf("%s|s:%s/%s:%t", r.Namespace, r.Topic, r.Name, r.DeadLetter)
 }
 
 // Path renders the entity the way Service Bus itself addresses it.
@@ -37,6 +37,9 @@ func (r EntityRef) Path() string {
 }
 
 func (r EntityRef) validate() error {
+	if r.Namespace == "" {
+		return errors.New("no namespace selected")
+	}
 	if r.Name == "" {
 		return errors.New("no entity selected")
 	}
@@ -68,7 +71,7 @@ func (s *lockSession) close(ctx context.Context) {
 }
 
 func (m *Manager) newReceiver(ref EntityRef, mode azservicebus.ReceiveMode) (*azservicebus.Receiver, error) {
-	client, _, err := m.clients()
+	client, err := m.conn()
 	if err != nil {
 		return nil, err
 	}

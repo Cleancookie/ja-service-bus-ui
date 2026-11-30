@@ -1,24 +1,53 @@
-export namespace config {
+export namespace azure {
 	
-	export class Profile {
-	    name: string;
-	    namespace: string;
-	    // Go type: time
-	    lastUsed: any;
-	    secretInFile: boolean;
-	    secret?: string;
+	export class AuthInfo {
+	    signedIn: boolean;
+	    account: string;
+	    tenantId: string;
+	    logPath: string;
 	
 	    static createFrom(source: any = {}) {
-	        return new Profile(source);
+	        return new AuthInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.signedIn = source["signedIn"];
+	        this.account = source["account"];
+	        this.tenantId = source["tenantId"];
+	        this.logPath = source["logPath"];
+	    }
+	}
+	export class EntityNode {
+	    name: string;
+	    kind: string;
+	    topic: string;
+	    status: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new EntityNode(source);
 	    }
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
-	        this.namespace = source["namespace"];
-	        this.lastUsed = this.convertValues(source["lastUsed"], null);
-	        this.secretInFile = source["secretInFile"];
-	        this.secret = source["secret"];
+	        this.kind = source["kind"];
+	        this.topic = source["topic"];
+	        this.status = source["status"];
+	    }
+	}
+	export class Entities {
+	    queues: EntityNode[];
+	    topics: EntityNode[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Entities(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.queues = this.convertValues(source["queues"], EntityNode);
+	        this.topics = this.convertValues(source["topics"], EntityNode);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -39,6 +68,50 @@ export namespace config {
 		    return a;
 		}
 	}
+	
+	export class NamespaceInfo {
+	    id: string;
+	    name: string;
+	    fqdn: string;
+	    resourceGroup: string;
+	    location: string;
+	    sku: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new NamespaceInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.fqdn = source["fqdn"];
+	        this.resourceGroup = source["resourceGroup"];
+	        this.location = source["location"];
+	        this.sku = source["sku"];
+	    }
+	}
+	export class Subscription {
+	    id: string;
+	    name: string;
+	    tenantId: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Subscription(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.tenantId = source["tenantId"];
+	    }
+	}
+
+}
+
+export namespace config {
+	
 	export class Template {
 	    name: string;
 	    description: string;
@@ -89,35 +162,6 @@ export namespace config {
 
 }
 
-export namespace main {
-	
-	export class ConnectionInfo {
-	    connected: boolean;
-	    namespace: string;
-	    keyringAvailable: boolean;
-	    keyringReason: string;
-	    profilePath: string;
-	    templatePath: string;
-	    storeError: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new ConnectionInfo(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.connected = source["connected"];
-	        this.namespace = source["namespace"];
-	        this.keyringAvailable = source["keyringAvailable"];
-	        this.keyringReason = source["keyringReason"];
-	        this.profilePath = source["profilePath"];
-	        this.templatePath = source["templatePath"];
-	        this.storeError = source["storeError"];
-	    }
-	}
-
-}
-
 export namespace sb {
 	
 	export class Counts {
@@ -143,6 +187,7 @@ export namespace sb {
 	    }
 	}
 	export class EntityRef {
+	    namespace: string;
 	    kind: string;
 	    topic: string;
 	    name: string;
@@ -154,6 +199,7 @@ export namespace sb {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.namespace = source["namespace"];
 	        this.kind = source["kind"];
 	        this.topic = source["topic"];
 	        this.name = source["name"];
@@ -279,189 +325,6 @@ export namespace sb {
 		}
 	}
 	
-	export class Subscription {
-	    name: string;
-	    topic: string;
-	    status: string;
-	    counts: Counts;
-	    sessionsEnabled: boolean;
-	    lockDuration: string;
-	    defaultTtl: string;
-	    maxDeliveryCount: number;
-	    forwardTo: string;
-	    deadLetterOnExpiry: boolean;
-	    deadLetterOnFilterError: boolean;
-	    ruleCount: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new Subscription(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.topic = source["topic"];
-	        this.status = source["status"];
-	        this.counts = this.convertValues(source["counts"], Counts);
-	        this.sessionsEnabled = source["sessionsEnabled"];
-	        this.lockDuration = source["lockDuration"];
-	        this.defaultTtl = source["defaultTtl"];
-	        this.maxDeliveryCount = source["maxDeliveryCount"];
-	        this.forwardTo = source["forwardTo"];
-	        this.deadLetterOnExpiry = source["deadLetterOnExpiry"];
-	        this.deadLetterOnFilterError = source["deadLetterOnFilterError"];
-	        this.ruleCount = source["ruleCount"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	export class Topic {
-	    name: string;
-	    status: string;
-	    sizeBytes: number;
-	    maxSizeMb: number;
-	    partitioned: boolean;
-	    defaultTtl: string;
-	    subscriptions: Subscription[];
-	    scheduledCount: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new Topic(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.status = source["status"];
-	        this.sizeBytes = source["sizeBytes"];
-	        this.maxSizeMb = source["maxSizeMb"];
-	        this.partitioned = source["partitioned"];
-	        this.defaultTtl = source["defaultTtl"];
-	        this.subscriptions = this.convertValues(source["subscriptions"], Subscription);
-	        this.scheduledCount = source["scheduledCount"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	export class Queue {
-	    name: string;
-	    status: string;
-	    counts: Counts;
-	    sizeBytes: number;
-	    maxSizeMb: number;
-	    sessionsEnabled: boolean;
-	    partitioned: boolean;
-	    lockDuration: string;
-	    defaultTtl: string;
-	    maxDeliveryCount: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new Queue(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.status = source["status"];
-	        this.counts = this.convertValues(source["counts"], Counts);
-	        this.sizeBytes = source["sizeBytes"];
-	        this.maxSizeMb = source["maxSizeMb"];
-	        this.sessionsEnabled = source["sessionsEnabled"];
-	        this.partitioned = source["partitioned"];
-	        this.lockDuration = source["lockDuration"];
-	        this.defaultTtl = source["defaultTtl"];
-	        this.maxDeliveryCount = source["maxDeliveryCount"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	export class Namespace {
-	    name: string;
-	    queues: Queue[];
-	    topics: Topic[];
-	    sku: string;
-	    // Go type: time
-	    retrievedAt: any;
-	
-	    static createFrom(source: any = {}) {
-	        return new Namespace(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.queues = this.convertValues(source["queues"], Queue);
-	        this.topics = this.convertValues(source["topics"], Topic);
-	        this.sku = source["sku"];
-	        this.retrievedAt = this.convertValues(source["retrievedAt"], null);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
 	export class OpResult {
 	    succeeded: number[];
 	    failed: Record<string, string>;
@@ -530,7 +393,6 @@ export namespace sb {
 	        this.message = source["message"];
 	    }
 	}
-	
 	export class ResubmitOptions {
 	    targetEntity: string;
 	    removeOriginal: boolean;
@@ -592,6 +454,7 @@ export namespace sb {
 	    }
 	}
 	export class SendOptions {
+	    namespace: string;
 	    entity: string;
 	    body: string;
 	    contentType: string;
@@ -609,6 +472,7 @@ export namespace sb {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.namespace = source["namespace"];
 	        this.entity = source["entity"];
 	        this.body = source["body"];
 	        this.contentType = source["contentType"];
@@ -621,7 +485,6 @@ export namespace sb {
 	        this.scheduleFor = source["scheduleFor"];
 	    }
 	}
-	
 	export class TargetedResult {
 	    succeeded: number[];
 	    failed: Record<string, string>;

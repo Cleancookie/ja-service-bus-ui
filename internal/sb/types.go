@@ -10,7 +10,8 @@ const (
 	KindSubscription EntityKind = "subscription"
 )
 
-// EntityRef identifies a single browsable entity. For a queue, Topic is empty
+// EntityRef identifies a single browsable entity. Namespace is the FQDN
+// (foo.servicebus.windows.net) that routes it to a connection. For a queue, Topic is empty
 // and Name holds the queue name. For a subscription, Topic holds the topic and
 // Name holds the subscription name.
 //
@@ -19,19 +20,11 @@ const (
 // genuinely different entities: they have separate sequence number spaces,
 // separate counts, and a message settled in one is untouched in the other.
 type EntityRef struct {
+	Namespace  string     `json:"namespace"`
 	Kind       EntityKind `json:"kind"`
 	Topic      string     `json:"topic"`
 	Name       string     `json:"name"`
 	DeadLetter bool       `json:"deadLetter"`
-}
-
-// Namespace is the tree the sidebar renders.
-type Namespace struct {
-	Name        string    `json:"name"`
-	Queues      []Queue   `json:"queues"`
-	Topics      []Topic   `json:"topics"`
-	SKU         string    `json:"sku"`
-	RetrievedAt time.Time `json:"retrievedAt"`
 }
 
 // Counts is the runtime message census for an entity. Every browsable entity
@@ -43,47 +36,6 @@ type Counts struct {
 	Transferred int64 `json:"transferred"`
 	TransferDL  int64 `json:"transferDeadLetter"`
 	Total       int64 `json:"total"`
-}
-
-type Queue struct {
-	Name        string `json:"name"`
-	Status      string `json:"status"`
-	Counts      Counts `json:"counts"`
-	SizeBytes   int64  `json:"sizeBytes"`
-	MaxSizeMB   int64  `json:"maxSizeMb"`
-	Sessions    bool   `json:"sessionsEnabled"`
-	Partition   bool   `json:"partitioned"`
-	LockDur     string `json:"lockDuration"`
-	TTL         string `json:"defaultTtl"`
-	MaxDelivery int32  `json:"maxDeliveryCount"`
-}
-
-type Topic struct {
-	Name          string         `json:"name"`
-	Status        string         `json:"status"`
-	SizeBytes     int64          `json:"sizeBytes"`
-	MaxSizeMB     int64          `json:"maxSizeMb"`
-	Partition     bool           `json:"partitioned"`
-	TTL           string         `json:"defaultTtl"`
-	Subscriptions []Subscription `json:"subscriptions"`
-	// ScheduledCount lives on the topic, not the subscription: scheduled
-	// messages have not yet been fanned out to subscribers.
-	ScheduledCount int64 `json:"scheduledCount"`
-}
-
-type Subscription struct {
-	Name          string `json:"name"`
-	Topic         string `json:"topic"`
-	Status        string `json:"status"`
-	Counts        Counts `json:"counts"`
-	Sessions      bool   `json:"sessionsEnabled"`
-	LockDur       string `json:"lockDuration"`
-	TTL           string `json:"defaultTtl"`
-	MaxDelivery   int32  `json:"maxDeliveryCount"`
-	ForwardTo     string `json:"forwardTo"`
-	DLOnExpiry    bool   `json:"deadLetterOnExpiry"`
-	DLOnFilterErr bool   `json:"deadLetterOnFilterError"`
-	RuleCount     int    `json:"ruleCount"`
 }
 
 // Rule is a subscription filter. Only one of SQLFilter / CorrelationFilter is

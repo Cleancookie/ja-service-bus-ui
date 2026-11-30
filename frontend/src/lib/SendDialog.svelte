@@ -2,6 +2,7 @@
   import Modal from "./Modal.svelte";
   import * as api from "./api";
   import { app, toast, withBusy } from "./state.svelte";
+  import { targetOptions } from "./tree.svelte";
   import type { SendOptions, Template } from "./types";
 
   interface Props {
@@ -37,18 +38,7 @@
   let saveAsName = $state("");
   let showSave = $state(false);
 
-  // Sending to a subscription is not a thing - only queues and topics accept
-  // messages - so the picker offers exactly those.
-  let targets = $derived([
-    ...(app.namespace?.topics ?? []).map((t) => ({
-      value: t.name,
-      label: `${t.name} (topic)`,
-    })),
-    ...(app.namespace?.queues ?? []).map((q) => ({
-      value: q.name,
-      label: `${q.name} (queue)`,
-    })),
-  ]);
+  let targets = $derived(targetOptions(app.ctx?.nsId ?? ""));
 
   let bodyIsJson = $derived(contentType.includes("json"));
 
@@ -124,6 +114,7 @@
 
   function buildOptions(): SendOptions {
     return {
+      namespace: app.selected?.namespace ?? "",
       entity: entity.trim(),
       body,
       contentType: contentType.trim(),

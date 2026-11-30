@@ -1,13 +1,7 @@
 // Shared reactive state. Svelte 5 deep-proxies a $state object, so components
 // can mutate these fields directly and every reader updates.
 
-import type {
-  ConnectionInfo,
-  EntityRef,
-  Message,
-  Namespace,
-  Template,
-} from "./types";
+import type { AuthInfo, Counts, EntityRef, Message, Template } from "./types";
 
 export interface Toast {
   id: number;
@@ -19,20 +13,15 @@ export interface Toast {
 let nextToastId = 1;
 
 export const app = $state({
-  connection: {
-    connected: false,
-    namespace: "",
-    keyringAvailable: false,
-    keyringReason: "",
-    profilePath: "",
-    templatePath: "",
-    storeError: "",
-  } as ConnectionInfo,
-
-  namespace: null as Namespace | null,
-  namespaceLoading: false,
+  auth: { signedIn: false, account: "", tenantId: "", logPath: "" } as AuthInfo,
+  authChecked: false,
 
   selected: null as EntityRef | null,
+  /** Tree context of the selection, for the breadcrumb and target pickers. */
+  ctx: null as { subName: string; nsName: string; nsId: string } | null,
+  counts: null as Counts | null,
+  /** False until Refresh is pressed for the current selection. */
+  peeked: false,
 
   messages: [] as Message[],
   messagesLoading: false,
@@ -86,6 +75,7 @@ export function resetMessages(): void {
   app.heldSeqs = new Set();
   app.detail = null;
   app.filter = "";
+  app.peeked = false;
 }
 
 /** withBusy serialises long operations and keeps the UI's busy state honest. */

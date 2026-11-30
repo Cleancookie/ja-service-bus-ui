@@ -1,194 +1,182 @@
 <script lang="ts">
   import { app } from "./state.svelte";
-  import { entityKey, type EntityRef } from "./types";
+  import { tree, toggle, loadNode, reload, rootError, rootLoading, treeLoading } from "./tree.svelte";
+
+  export interface Selection {
+    subId: string;
+    nsId: string;
+    kind: "queue" | "subscription";
+    topic: string;
+    name: string;
+  }
 
   interface Props {
-    onselect: (ref: EntityRef) => void;
-    onrefresh: () => void;
+    onselect: (sel: Selection) => void;
   }
-  let { onselect, onrefresh }: Props = $props();
+  let { onselect }: Props = $props();
+
+  type Row = {
+    id: string;
+    depth: number;
+    type: "sub" | "ns" | "queue" | "topic" | "subscription" | "loading" | "error";
+    label: string;
+    expandable: boolean;
+    open: boolean;
+    retry?: string;
+    sel?: Selection;
+  };
 
   let filter = $state("");
-  let expanded = $state(new Set<string>());
-
-  // Topics start collapsed, but a namespace small enough to show at once is
-  // more useful open - and filtering implies you want to see what matched.
-  $effect(() => {
-    const topics = app.namespace?.topics ?? [];
-    if (topics.length > 0 && topics.length <= 8 && expanded.size === 0 && !filter) {
-      expanded = new Set(topics.map((t) => t.name));
-    }
-  });
-
+  let reloading = $state(false);
   let needle = $derived(filter.trim().toLowerCase());
+  const hit = (name: string) => !needle || name.toLowerCase().includes(needle);
 
-  let queues = $derived(
-    (app.namespace?.queues ?? []).filter(
-      (q) => !needle || q.name.toLowerCase().includes(needle),
-    ),
+  function status(id: string, depth: number): Row[] {
+    if (tree.loading[id]) {
+      return [{ id: `${id}|l`, depth, type: "loading", label: "Loading…", expandable: false, open: false }];
+    }
+    if (tree.errors[id]) {
+      return [{ id: `${id}|e`, depth, type: "error", label: tree.errors[id], expandable: false, open: false, retry: id }];
+    }
+    return [];
+  }
+
+  // A node is kept when it matches or any loaded descendant does; a kept
+  // ancestor of a match opens itself while filtering.
+  function node(id: string, base: Row, kids: Row[] | undefined): Row[] {
+    const kept = kids ?? [];
+    const keep = hit(base.label) || (needle !== "" && kept.length > 0);
+    if (!keep) return [];
+    const open = !!tree.expanded[id] || (needle !== "" && kept.length > 0);
+    return [{ ...base, open }, ...(open ? [...status(id, base.depth + 1), ...kept] : [])];
+  }
+
+  function build(): Row[] {
+    const out: Row[] = [];
+    for (const s of tree.subs ?? []) {
+      const sid = `s|${s.id}`;
+      const nsRows: Row[] = [];
+      for (const ns of tree.namespaces[s.id] ?? []) {
+        const nid = `n|${ns.id}`;
+        const ent = tree.entities[ns.id];
+        const entRows: Row[] = [];
+        const mk = (kind: "queue" | "subscription", topic: string, name: string): Selection => ({
+          subId: s.id, nsId: ns.id, kind, topic, name,
+        });
+        for (const q of ent?.queues ?? []) {
+          if (!hit(q.name)) continue;
+          entRows.push({
+            id: `q|${ns.id}|${q.name}`, depth: 3, type: "queue", label: q.name,
+            expandable: false, open: false, sel: mk("queue", "", q.name),
+          });
+        }
+        for (const t of ent?.topics ?? []) {
+          const tid = `t|${ns.id}|${t.name}`;
+          const subs: Row[] = [];
+          for (const u of tree.topicSubs[`${ns.id}|${t.name}`] ?? []) {
+            if (!hit(u.name)) continue;
+            subs.push({
+              id: `u|${ns.id}|${t.name}|${u.name}`, depth: 4, type: "subscription", label: u.name,
+              expandable: false, open: false, sel: mk("subscription", t.name, u.name),
+            });
+          }
+          entRows.push(...node(tid, { id: tid, depth: 3, type: "topic", label: t.name, expandable: true, open: false }, subs));
+        }
+        nsRows.push(...node(nid, { id: nid, depth: 2, type: "ns", label: ns.name, expandable: true, open: false }, entRows));
+      }
+      out.push(...node(sid, { id: sid, depth: 0, type: "sub", label: s.name, expandable: true, open: false }, nsRows));
+    }
+    return out;
+  }
+
+  let rows = $derived(build());
+
+  function activate(r: Row) {
+    if (r.sel) onselect(r.sel);
+    else if (r.expandable) toggle(r.id);
+  }
+
+  async function doReload() {
+    reloading = true;
+    try {
+      await reload();
+    } finally {
+      reloading = false;
+    }
+  }
+
+  const kindTag: Record<string, string> = { queue: "Q", topic: "T", subscription: "S" };
+  let selectedId = $derived(
+    app.selected && app.ctx
+      ? app.selected.kind === "queue"
+        ? `q|${app.ctx.nsId}|${app.selected.name}`
+        : `u|${app.ctx.nsId}|${app.selected.topic}|${app.selected.name}`
+      : "",
   );
-
-  // A topic survives the filter if it matches by name or if any of its
-  // subscriptions do, so searching for a subscription still shows its parent.
-  let topics = $derived(
-    (app.namespace?.topics ?? [])
-      .map((t) => {
-        const subs = (t.subscriptions ?? []).filter(
-          (s) => !needle || s.name.toLowerCase().includes(needle),
-        );
-        const selfMatch = !needle || t.name.toLowerCase().includes(needle);
-        return { topic: t, subs: selfMatch ? (t.subscriptions ?? []) : subs, selfMatch };
-      })
-      .filter((e) => e.selfMatch || e.subs.length > 0),
-  );
-
-  let selectedKey = $derived(app.selected ? entityKey(app.selected) : "");
-
-  function toggle(name: string) {
-    const next = new Set(expanded);
-    if (next.has(name)) next.delete(name);
-    else next.add(name);
-    expanded = next;
-  }
-
-  function isOpen(name: string): boolean {
-    return expanded.has(name) || needle.length > 0;
-  }
-
-  function fmt(n: number): string {
-    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-    if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
-    return String(n);
-  }
 </script>
 
 <div class="sidebar">
   <div class="sidebar-head">
-    <input
-      class="search"
-      placeholder="Filter entities..."
-      bind:value={filter}
-    />
+    <input class="search" placeholder="Filter…" bind:value={filter} />
     <button
       class="ghost tiny"
-      onclick={onrefresh}
-      title="Refresh namespace"
-      disabled={app.namespaceLoading}
-      aria-label="Refresh">⟳</button
+      onclick={doReload}
+      title="Clear cache and reload"
+      disabled={reloading || treeLoading()}
+      aria-label="Reload">⟳</button
     >
   </div>
+  {#if treeLoading()}
+    <div class="tree-note">
+      <span class="spinner"></span> Loading {tree.progress.done}/{tree.progress.total}…
+    </div>
+  {/if}
 
   <div class="tree">
-    {#if app.namespaceLoading && !app.namespace}
-      <div style="padding:16px;color:var(--dim);font-size:12px">Loading…</div>
-    {/if}
-
-    {#if queues.length > 0}
-      <div class="tree-section">Queues</div>
-      {#each queues as q (q.name)}
-        {@const ref = { kind: "queue" as const, topic: "", name: q.name, deadLetter: false }}
-        {@const dlRef = { ...ref, deadLetter: true }}
-        <div
-          class="node"
-          class:selected={selectedKey === entityKey(ref)}
-          role="button"
-          tabindex="0"
-          onclick={() => onselect(ref)}
-          onkeydown={(e) => e.key === "Enter" && onselect(ref)}
-        >
-          <span class="caret"></span>
-          <span class="name" title={q.name}>{q.name}</span>
-          <span class="count" class:active={q.counts.active > 0} class:zero={q.counts.active === 0}>
-            {fmt(q.counts.active)}
-          </span>
-        </div>
-        <div
-          class="node dlq"
-          class:selected={selectedKey === entityKey(dlRef)}
-          class:has-messages={q.counts.deadLetter > 0}
-          role="button"
-          tabindex="0"
-          onclick={() => onselect(dlRef)}
-          onkeydown={(e) => e.key === "Enter" && onselect(dlRef)}
-        >
-          <span class="name">dead-letter</span>
-          <span class="count" class:dl={q.counts.deadLetter > 0} class:zero={q.counts.deadLetter === 0}>
-            {fmt(q.counts.deadLetter)}
-          </span>
-        </div>
-      {/each}
-    {/if}
-
-    {#if topics.length > 0}
-      <div class="tree-section">Topics</div>
-      {#each topics as entry (entry.topic.name)}
-        {@const t = entry.topic}
-        <div
-          class="node"
-          role="button"
-          tabindex="0"
-          onclick={() => toggle(t.name)}
-          onkeydown={(e) => e.key === "Enter" && toggle(t.name)}
-        >
-          <span class="caret" class:open={isOpen(t.name)}>▶</span>
-          <span class="name" title={t.name}>{t.name}</span>
-          {#if t.scheduledCount > 0}
-            <span class="pill scheduled" title="Scheduled messages">
-              {fmt(t.scheduledCount)}
-            </span>
-          {/if}
-          <span class="count zero">{(t.subscriptions ?? []).length}</span>
-        </div>
-
-        {#if isOpen(t.name)}
-          {#each entry.subs as s (s.name)}
-            {@const ref = { kind: "subscription" as const, topic: t.name, name: s.name, deadLetter: false }}
-            {@const dlRef = { ...ref, deadLetter: true }}
-            <div
-              class="node sub"
-              class:selected={selectedKey === entityKey(ref)}
-              role="button"
-              tabindex="0"
-              onclick={() => onselect(ref)}
-              onkeydown={(e) => e.key === "Enter" && onselect(ref)}
-            >
-              <span class="name" title={s.name}>{s.name}</span>
-              <span class="count" class:active={s.counts.active > 0} class:zero={s.counts.active === 0}>
-                {fmt(s.counts.active)}
-              </span>
-            </div>
-            <div
-              class="node dlq"
-              class:selected={selectedKey === entityKey(dlRef)}
-              class:has-messages={s.counts.deadLetter > 0}
-              role="button"
-              tabindex="0"
-              onclick={() => onselect(dlRef)}
-              onkeydown={(e) => e.key === "Enter" && onselect(dlRef)}
-            >
-              <span class="name">dead-letter</span>
-              <span class="count" class:dl={s.counts.deadLetter > 0} class:zero={s.counts.deadLetter === 0}>
-                {fmt(s.counts.deadLetter)}
-              </span>
-            </div>
-          {/each}
-          {#if entry.subs.length === 0}
-            <div class="node sub" style="color:var(--dim);cursor:default">
-              <span class="name">no subscriptions</span>
-            </div>
-          {/if}
-        {/if}
-      {/each}
-    {/if}
-
-    {#if !app.namespaceLoading && queues.length === 0 && topics.length === 0}
-      <div style="padding:16px;color:var(--dim);font-size:12px">
-        {#if app.namespace}
-          {filter ? "Nothing matches that filter." : "This namespace is empty."}
-        {:else}
-          Not loaded.
-        {/if}
+    {#if rootLoading() && !tree.subs}
+      <div class="tree-note"><span class="spinner"></span> Loading subscriptions…</div>
+    {:else if rootError()}
+      <div class="tree-note err">
+        {rootError()}
+        <button class="tiny" onclick={() => loadNode("root")}>Retry</button>
       </div>
+    {:else if tree.subs && tree.subs.length === 0}
+      <div class="tree-note">No Azure subscriptions found.</div>
+    {/if}
+
+    {#each rows as r (r.id)}
+      {#if r.type === "loading"}
+        <div class="node" style="padding-left:{10 + r.depth * 14}px">
+          <span class="caret"></span><span class="spinner"></span>
+          <span class="name dim">{r.label}</span>
+        </div>
+      {:else if r.type === "error"}
+        <div class="node err" style="padding-left:{10 + r.depth * 14}px">
+          <span class="caret"></span>
+          <span class="name" title={r.label}>{r.label}</span>
+          <button class="tiny" onclick={() => r.retry && loadNode(r.retry)}>Retry</button>
+        </div>
+      {:else}
+        <div
+          class="node"
+          class:selected={r.id === selectedId}
+          style="padding-left:{10 + r.depth * 14}px"
+          role="button"
+          tabindex="0"
+          onclick={() => activate(r)}
+          onkeydown={(e) => e.key === "Enter" && activate(r)}
+        >
+          <span class="caret" class:open={r.open}>{r.expandable ? "▶" : ""}</span>
+          {#if kindTag[r.type]}
+            <span class="kind {r.type}" title={r.type}>{kindTag[r.type]}</span>
+          {/if}
+          <span class="name" title={r.label}>{r.label}</span>
+        </div>
+      {/if}
+    {/each}
+
+    {#if needle && rows.length === 0 && tree.subs}
+      <div class="tree-note">Nothing loaded matches that filter.</div>
     {/if}
   </div>
 </div>

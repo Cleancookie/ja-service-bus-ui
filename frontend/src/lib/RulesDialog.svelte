@@ -4,11 +4,12 @@
   import type { Rule } from "./types";
 
   interface Props {
+    namespace: string;
     topic: string;
     subscription: string;
     onclose: () => void;
   }
-  let { topic, subscription, onclose }: Props = $props();
+  let { namespace, topic, subscription, onclose }: Props = $props();
 
   let rules = $state<Rule[]>([]);
   let loading = $state(true);
@@ -17,7 +18,7 @@
   $effect(() => {
     loading = true;
     api
-      .listRules(topic, subscription)
+      .listRules(namespace, topic, subscription)
       .then((r) => {
         rules = r;
         error = "";

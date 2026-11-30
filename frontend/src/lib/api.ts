@@ -4,14 +4,17 @@
 
 import * as App from "../../wailsjs/go/main/App";
 import type {
-  ConnectionInfo,
+  AuthInfo,
+  AzSubscription,
+  Counts,
+  Entities,
+  EntityNode,
   EntityRef,
   LockedBatch,
   Message,
-  Namespace,
+  NamespaceInfo,
   OpResult,
   PeekPage,
-  Profile,
   PurgeResult,
   ResubmitOptions,
   Rule,
@@ -22,16 +25,24 @@ import type {
 
 const cast = <T,>(value: unknown): T => value as T;
 
-export const status = () => App.Status().then(cast<ConnectionInfo>);
-export const connect = (connString: string) =>
-  App.Connect(connString).then(cast<ConnectionInfo>);
-export const connectProfile = (name: string) =>
-  App.ConnectProfile(name).then(cast<ConnectionInfo>);
-export const disconnect = () => App.Disconnect().then(cast<ConnectionInfo>);
+export const authStatus = () => App.AuthStatus().then(cast<AuthInfo>);
+export const signIn = () => App.SignIn().then(cast<AuthInfo>);
+export const signOut = () => App.SignOut().then(cast<AuthInfo>);
 
-export const listNamespace = () => App.ListNamespace().then(cast<Namespace>);
-export const listRules = (topic: string, subscription: string) =>
-  App.ListRules(topic, subscription).then(cast<Rule[]>);
+export const listSubscriptions = () =>
+  App.ListSubscriptions().then(cast<AzSubscription[]>);
+export const listNamespaces = (subscriptionId: string) =>
+  App.ListNamespaces(subscriptionId).then(cast<NamespaceInfo[]>);
+export const listEntities = (namespaceId: string) =>
+  App.ListEntities(namespaceId).then(cast<Entities>);
+export const listTopicSubscriptions = (namespaceId: string, topic: string) =>
+  App.ListTopicSubscriptions(namespaceId, topic).then(cast<EntityNode[]>);
+export const clearCache = () => App.ClearCache();
+export const getCounts = (ref: EntityRef) =>
+  App.GetCounts(cast<any>(ref)).then(cast<Counts>);
+
+export const listRules = (namespace: string, topic: string, subscription: string) =>
+  App.ListRules(namespace, topic, subscription).then(cast<Rule[]>);
 
 export const peek = (ref: EntityRef, fromSequence: number, count: number) =>
   App.Peek(cast<any>(ref), fromSequence, count).then(cast<PeekPage>);
@@ -104,15 +115,6 @@ export const sendBatch = (opts: SendOptions, count: number) =>
   App.SendBatch(cast<any>(opts), count);
 
 export const cancelOperation = () => App.CancelOperation();
-
-export const listProfiles = () => App.ListProfiles().then(cast<Profile[]>);
-export const saveProfile = (
-  name: string,
-  namespace: string,
-  connString: string,
-  allowPlaintext: boolean,
-) => App.SaveProfile(name, namespace, connString, allowPlaintext);
-export const deleteProfile = (name: string) => App.DeleteProfile(name);
 
 export const listTemplates = () => App.ListTemplates().then(cast<Template[]>);
 export const saveTemplate = (tpl: Template) => App.SaveTemplate(cast<any>(tpl));

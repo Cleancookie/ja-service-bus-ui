@@ -2,17 +2,18 @@
   import { EventsOn } from "../wailsjs/runtime/runtime";
   import * as api from "./lib/api";
   import { app, resetMessages, toast, withBusy } from "./lib/state.svelte";
+  import { findNamespace, restore, tree } from "./lib/tree.svelte";
   import { count } from "./lib/format";
   import { entityLabel, type EntityRef, type ResubmitOptions } from "./lib/types";
 
-  import Connect from "./lib/Connect.svelte";
   import ConfirmDialog from "./lib/ConfirmDialog.svelte";
   import MessageDetail from "./lib/MessageDetail.svelte";
   import MessageList from "./lib/MessageList.svelte";
   import ResubmitDialog from "./lib/ResubmitDialog.svelte";
   import RulesDialog from "./lib/RulesDialog.svelte";
   import SendDialog from "./lib/SendDialog.svelte";
-  import Sidebar from "./lib/Sidebar.svelte";
+  import Sidebar, { type Selection } from "./lib/Sidebar.svelte";
+  import SignIn from "./lib/SignIn.svelte";
   import Toasts from "./lib/Toasts.svelte";
 
   type Dialog =
@@ -33,76 +34,101 @@
   let selectedList = $derived([...app.selectedSeqs]);
   let hasSelection = $derived(selectedList.length > 0);
 
-  // The properties of whatever is selected, used for the max-delivery warning
-  // and to decide whether the rules button applies.
-  let selectedSubscription = $derived.by(() => {
-    const ref = app.selected;
-    if (!ref || ref.kind !== "subscription") return null;
-    const topic = (app.namespace?.topics ?? []).find((t) => t.name === ref.topic);
-    return (topic?.subscriptions ?? []).find((s) => s.name === ref.name) ?? null;
-  });
-
-  let selectedQueue = $derived.by(() => {
-    const ref = app.selected;
-    if (!ref || ref.kind !== "queue") return null;
-    return (app.namespace?.queues ?? []).find((q) => q.name === ref.name) ?? null;
-  });
-
-  let maxDeliveryCount = $derived(
-    selectedSubscription?.maxDeliveryCount ?? selectedQueue?.maxDeliveryCount ?? 0,
-  );
+  // Only the ARM list nodes are cached; max delivery count is not exposed.
+  let maxDeliveryCount = 0;
 
   let entityCounts = $derived.by(() => {
-    const ref = app.selected;
-    if (!ref) return null;
-    const c = selectedSubscription?.counts ?? selectedQueue?.counts ?? null;
-    if (!c) return null;
-    return ref.deadLetter ? c.deadLetter : c.active;
+    if (!app.selected || !app.counts) return null;
+    return app.selected.deadLetter ? app.counts.deadLetter : app.counts.active;
   });
 
-  // --- connection ---------------------------------------------------------
+  let crumbs = $derived(
+    app.selected && app.ctx
+      ? [
+          app.ctx.subName,
+          app.ctx.nsName,
+          ...(app.selected.kind === "subscription" ? [app.selected.topic] : []),
+          app.selected.name,
+        ]
+      : [],
+  );
+
+  // --- auth ---------------------------------------------------------------
 
   $effect(() => {
     api
-      .status()
-      .then((s) => {
-        app.connection = s;
-        if (s.connected) loadNamespace();
+      .authStatus()
+      .then((a) => {
+        app.auth = a;
+        if (a.signedIn) restore();
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => (app.authChecked = true));
   });
 
   $effect(() => {
-    // Counts go stale after any write; refreshing the tree keeps the sidebar
-    // honest without the user having to think about it.
-    const off = EventsOn("entities:stale", () => loadNamespace());
+    const off = EventsOn("entities:stale", (ev: EntityRef) => {
+      const sel = app.selected;
+      if (
+        sel &&
+        ev &&
+        ev.namespace === sel.namespace &&
+        ev.name === (sel.kind === "queue" ? sel.name : sel.topic)
+      ) {
+        fetchCounts();
+      }
+    });
     return off;
   });
 
-  async function loadNamespace() {
-    app.namespaceLoading = true;
-    try {
-      app.namespace = await api.listNamespace();
-    } catch (err) {
-      toast("error", "Could not load the namespace", api.errorText(err));
-    } finally {
-      app.namespaceLoading = false;
-    }
+  async function signOut() {
+    app.auth = await api.signOut();
+    app.selected = null;
+    app.ctx = null;
+    app.counts = null;
+    tree.subs = null;
+    resetMessages();
   }
 
-  async function disconnect() {
-    app.connection = await api.disconnect();
-    app.namespace = null;
-    app.selected = null;
-    resetMessages();
+  async function fetchCounts() {
+    const ref = app.selected;
+    if (!ref) return;
+    try {
+      const c = await api.getCounts(ref);
+      if (app.selected === ref) app.counts = c;
+    } catch (err) {
+      toast("error", "Could not load message counts", api.errorText(err));
+    }
   }
 
   // --- browsing -----------------------------------------------------------
 
-  function selectEntity(ref: EntityRef) {
-    app.selected = ref;
+  function selectEntity(sel: Selection) {
+    const ns = findNamespace(sel.nsId);
+    if (!ns) return;
+    const sub = (tree.subs ?? []).find((x) => x.id === sel.subId);
+    app.selected = {
+      namespace: ns.fqdn,
+      kind: sel.kind,
+      topic: sel.topic,
+      name: sel.name,
+      deadLetter: false,
+    };
+    app.ctx = { subName: sub?.name ?? "", nsName: ns.name, nsId: sel.nsId };
+    app.counts = null;
     resetMessages();
+    fetchCounts();
+  }
+
+  function setDeadLetter(deadLetter: boolean) {
+    if (!app.selected || app.selected.deadLetter === deadLetter) return;
+    app.selected = { ...app.selected, deadLetter };
+    resetMessages();
+  }
+
+  function refresh() {
     loadPage(true);
+    fetchCounts();
   }
 
   async function loadPage(reset: boolean) {
@@ -119,6 +145,7 @@
       app.cursor = page.nextSequence;
       app.exhausted = page.exhausted;
 
+      app.peeked = true;
       if (reset && incoming.length > 0) app.detail = incoming[0];
     } catch (err) {
       toast("error", "Peek failed", api.errorText(err));
@@ -308,29 +335,35 @@
     app.selectedSeqs = new Set();
     app.heldSeqs = new Set();
     loadPage(true);
+    fetchCounts();
   }
 </script>
 
 <div class="titlebar">
   <span class="brand">asb<span>-pro</span></span>
-  {#if app.connection.connected}
-    <span class="ns">{app.connection.namespace}</span>
-    {#if app.namespace?.sku}<span class="type-tag">{app.namespace.sku}</span>{/if}
-  {/if}
+  {#if app.selected && app.ctx}<span class="ns">{app.selected.namespace}</span>{/if}
   <span class="spacer"></span>
-  {#if app.connection.connected}
-    <button class="tiny" onclick={() => (dialog = { kind: "send" })}>
+  {#if app.auth.signedIn}
+    <button
+      class="tiny"
+      disabled={!app.selected}
+      title={app.selected ? "" : "Select a queue or subscription first"}
+      onclick={() => (dialog = { kind: "send" })}
+    >
       ✉ Send message
     </button>
-    <button class="ghost tiny" onclick={disconnect}>Disconnect</button>
+    <span class="ns" title={app.auth.tenantId}>{app.auth.account}</span>
+    <button class="ghost tiny" onclick={signOut}>Sign out</button>
   {/if}
 </div>
 
-{#if !app.connection.connected}
-  <Connect onconnected={loadNamespace} />
+{#if !app.authChecked}
+  <div class="connect-screen"><span class="spinner"></span></div>
+{:else if !app.auth.signedIn}
+  <SignIn onsignedin={restore} />
 {:else}
   <div class="workspace">
-    <Sidebar onselect={selectEntity} onrefresh={loadNamespace} />
+    <Sidebar onselect={selectEntity} />
 
     <div class="main">
       {#if !app.selected}
@@ -343,23 +376,24 @@
           </div>
         </div>
       {:else}
-        <div class="toolbar">
-          <span class="path">
-            {entityLabel(app.selected).replace("/$DeadLetterQueue", "")}
-            {#if app.selected.deadLetter}
-              <span class="dlq-tag">/$DeadLetterQueue</span>
-            {/if}
+        <div class="crumbs">
+          {#each crumbs as c, i}
+            {#if i > 0}<span class="sepc">›</span>{/if}
+            <span class:last={i === crumbs.length - 1}>{c}</span>
+          {/each}
+        </div>
+        <div class="countbar">
+          <span>Active <strong>{app.counts ? count(app.counts.active) : "…"}</strong></span>
+          <span>·</span>
+          <span class="dlc">Dead-letter <strong>{app.counts ? count(app.counts.deadLetter) : "…"}</strong></span>
+          <span class="seg">
+            <button class:on={!app.selected.deadLetter} onclick={() => setDeadLetter(false)}>Active</button>
+            <button class:on={app.selected.deadLetter} onclick={() => setDeadLetter(true)}>Dead-letter</button>
           </span>
-          {#if entityCounts !== null}
-            <span class="count" class:active={entityCounts > 0}>
-              {count(entityCounts)}
-            </span>
-          {/if}
-
-          <span class="sep"></span>
-
-          <button class="tiny" onclick={() => loadPage(true)} disabled={app.messagesLoading}>
-            ⟳ Peek
+        </div>
+        <div class="toolbar">
+          <button class="tiny" onclick={refresh} disabled={app.messagesLoading}>
+            ⟳ Refresh
           </button>
           <input
             class="num"
@@ -473,12 +507,6 @@
       <span>Ready</span>
     {/if}
     <span class="spacer"></span>
-    {#if app.namespace}
-      <span>
-        {(app.namespace.queues ?? []).length} queues ·
-        {(app.namespace.topics ?? []).length} topics
-      </span>
-    {/if}
   </div>
 {/if}
 
@@ -488,10 +516,11 @@
       ? app.selected.topic
       : (app.selected?.name ?? "")}
     onclose={() => (dialog = { kind: "none" })}
-    onsent={loadNamespace}
+    onsent={fetchCounts}
   />
 {:else if dialog.kind === "rules" && app.selected}
   <RulesDialog
+    namespace={app.selected.namespace}
     topic={app.selected.topic}
     subscription={app.selected.name}
     onclose={() => (dialog = { kind: "none" })}

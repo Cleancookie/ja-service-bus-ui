@@ -132,6 +132,9 @@
       {#if app.messagesLoading}
         <span class="spinner"></span>
         <div>Peeking…</div>
+      {:else if !app.peeked}
+        <div class="big">⟳</div>
+        <div>Press Refresh to peek messages</div>
       {:else if app.filter && app.messages.length > 0}
         <div class="big">⌕</div>
         <div>None of the {app.messages.length} loaded messages match.</div>

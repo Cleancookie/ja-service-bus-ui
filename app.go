@@ -4,29 +4,44 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"path/filepath"
 	"sync"
 	"time"
 
+	"asb-pro/internal/azure"
 	"asb-pro/internal/config"
 	"asb-pro/internal/sb"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
+// nsConn is the data-plane connection for one namespace and how it
+// authenticates.
+type nsConn struct {
+	m        *sb.Manager
+	mode     string // "token" or "keys"
+	fellBack bool
+}
+
 // App is the bound surface the frontend calls. It is a thin adapter: policy and
-// protocol live in internal/sb, and this layer only handles wiring, contexts
-// and turning Go errors into something the UI can show.
+// protocol live in internal/sb and internal/azure, and this layer only handles
+// wiring, contexts and turning Go errors into something the UI can show.
 type App struct {
 	ctx context.Context
 
-	manager   *sb.Manager
-	profiles  *config.Store
+	auth      *azure.Auth
+	arm       *azure.ARM
+	cache     *azure.Cache
+	logPath   string
 	templates *config.TemplateStore
 
-	// storeErr records a failure to open the on-disk stores. It is reported to
-	// the UI rather than fataled, because browsing works fine without saved
-	// profiles and losing that is not worth refusing to start.
+	// storeErr records a failure to open the template store. It is reported to
+	// the UI rather than fataled, because browsing works without templates.
 	storeErr string
+
+	connMu sync.Mutex
+	conns  map[string]*nsConn
 
 	// opMu guards the cancel func for the one long-running operation the UI
 	// permits at a time (purge, or a deep scan).
@@ -34,35 +49,27 @@ type App struct {
 	opCancel context.CancelFunc
 }
 
-// ConnectionInfo is what the UI shows in the title bar and connection panel.
-type ConnectionInfo struct {
-	Connected        bool   `json:"connected"`
-	Namespace        string `json:"namespace"`
-	KeyringAvailable bool   `json:"keyringAvailable"`
-	KeyringReason    string `json:"keyringReason"`
-	ProfilePath      string `json:"profilePath"`
-	TemplatePath     string `json:"templatePath"`
-	StoreError       string `json:"storeError"`
-}
-
-func NewApp() *App {
-	app := &App{manager: sb.NewManager()}
-
-	profiles, err := config.NewStore()
+func NewApp(dir, logPath string) (*App, error) {
+	auth, err := azure.NewAuth(dir, "")
 	if err != nil {
-		app.storeErr = err.Error()
-	} else {
-		app.profiles = profiles
+		return nil, err
+	}
+	cache := azure.NewCache(filepath.Join(dir, "tree-cache.json"))
+	app := &App{
+		auth:    auth,
+		arm:     azure.NewARM(auth, cache),
+		cache:   cache,
+		logPath: logPath,
+		conns:   map[string]*nsConn{},
 	}
 
 	templates, err := config.NewTemplateStore()
-	if err != nil && app.storeErr == "" {
+	if err != nil {
 		app.storeErr = err.Error()
-	} else if err == nil {
+	} else {
 		app.templates = templates
 	}
-
-	return app
+	return app, nil
 }
 
 func (a *App) startup(ctx context.Context) { a.ctx = ctx }
@@ -71,7 +78,7 @@ func (a *App) startup(ctx context.Context) { a.ctx = ctx }
 // this, locked messages stay invisible to other consumers until the broker
 // times the locks out.
 func (a *App) shutdown(ctx context.Context) {
-	a.manager.Disconnect(ctx)
+	a.closeAll(ctx)
 }
 
 func (a *App) context() context.Context {
@@ -114,67 +121,214 @@ func (a *App) CancelOperation() {
 	}
 }
 
-// --- connection -----------------------------------------------------------
+// --- auth -----------------------------------------------------------------
 
-func (a *App) Status() ConnectionInfo {
-	info := ConnectionInfo{
-		Connected:  a.manager.Connected(),
-		Namespace:  a.manager.NamespaceName(),
-		StoreError: a.storeErr,
-	}
-	if a.profiles != nil {
-		info.KeyringAvailable, info.KeyringReason = a.profiles.KeyringAvailable()
-		info.ProfilePath = a.profiles.Path()
-	}
-	if a.templates != nil {
-		info.TemplatePath = a.templates.Path()
-	}
+func (a *App) AuthStatus() azure.AuthInfo {
+	ctx, cancel := context.WithTimeout(a.context(), 20*time.Second)
+	defer cancel()
+	a.auth.Verify(ctx)
+	info := a.auth.Info()
+	info.LogPath = a.logPath
 	return info
 }
 
-// Connect opens a namespace from a raw connection string.
-func (a *App) Connect(connString string) (ConnectionInfo, error) {
-	ctx, done := a.opContext(45 * time.Second)
-	defer done()
+func (a *App) SignIn() (azure.AuthInfo, error) {
+	slog.Info("sign-in started")
+	ctx, cancel := context.WithTimeout(a.context(), 5*time.Minute)
+	defer cancel()
 
-	if _, err := a.manager.Connect(ctx, connString); err != nil {
-		return a.Status(), err
-	}
-	return a.Status(), nil
-}
-
-// ConnectProfile opens a namespace from a saved profile.
-func (a *App) ConnectProfile(name string) (ConnectionInfo, error) {
-	if a.profiles == nil {
-		return a.Status(), errors.New("profile storage is unavailable: " + a.storeErr)
-	}
-
-	secret, err := a.profiles.Secret(name)
+	info, err := a.auth.SignIn(ctx)
+	info.LogPath = a.logPath
 	if err != nil {
-		return a.Status(), err
+		slog.Error("sign-in failed", "error", err)
+		return info, err
 	}
-	return a.Connect(secret)
+	slog.Info("sign-in succeeded", "account", info.Account, "tenant", info.TenantID)
+	return info, nil
 }
 
-func (a *App) Disconnect() ConnectionInfo {
+// SignOut drops every connection, the saved account and the tree cache.
+func (a *App) SignOut() azure.AuthInfo {
 	ctx, cancel := context.WithTimeout(a.context(), 15*time.Second)
 	defer cancel()
-	a.manager.Disconnect(ctx)
-	return a.Status()
+	a.closeAll(ctx)
+	info := a.auth.SignOut()
+	if err := a.cache.Clear(); err != nil {
+		slog.Warn("clearing tree cache on sign-out", "error", err)
+	}
+	info.LogPath = a.logPath
+	slog.Info("signed out")
+	return info
 }
 
-// --- namespace browsing ---------------------------------------------------
+// --- tree -----------------------------------------------------------------
 
-func (a *App) ListNamespace() (*sb.Namespace, error) {
-	ctx, done := a.opContext(60 * time.Second)
+func (a *App) ListSubscriptions() ([]azure.Subscription, error) {
+	ctx, done := context.WithTimeout(a.context(), 60*time.Second)
 	defer done()
-	return a.manager.ListNamespace(ctx)
+	return a.arm.ListSubscriptions(ctx)
 }
 
-func (a *App) ListRules(topic, subscription string) ([]sb.Rule, error) {
+func (a *App) ListNamespaces(subscriptionID string) ([]azure.NamespaceInfo, error) {
+	ctx, done := context.WithTimeout(a.context(), 60*time.Second)
+	defer done()
+	return a.arm.ListNamespaces(ctx, subscriptionID)
+}
+
+func (a *App) ListEntities(namespaceID string) (*azure.Entities, error) {
+	ctx, done := context.WithTimeout(a.context(), 60*time.Second)
+	defer done()
+	return a.arm.ListEntities(ctx, namespaceID)
+}
+
+func (a *App) ListTopicSubscriptions(namespaceID, topic string) ([]azure.EntityNode, error) {
+	ctx, done := context.WithTimeout(a.context(), 60*time.Second)
+	defer done()
+	return a.arm.ListTopicSubscriptions(ctx, namespaceID, topic)
+}
+
+func (a *App) ClearCache() error {
+	slog.Info("tree cache cleared")
+	return a.cache.Clear()
+}
+
+// GetCounts reads live counts from ARM; they are never cached.
+func (a *App) GetCounts(ref sb.EntityRef) (*sb.Counts, error) {
+	ns, err := a.findNamespace(ref.Namespace)
+	if err != nil {
+		return nil, err
+	}
 	ctx, cancel := context.WithTimeout(a.context(), 30*time.Second)
 	defer cancel()
-	return a.manager.ListRules(ctx, topic, subscription)
+	return a.arm.Counts(ctx, ns.ID, ref)
+}
+
+func (a *App) ListRules(namespace, topic, subscription string) ([]sb.Rule, error) {
+	ns, err := a.findNamespace(namespace)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(a.context(), 30*time.Second)
+	defer cancel()
+	return a.arm.ListRules(ctx, ns.ID, topic, subscription)
+}
+
+func (a *App) findNamespace(fqdn string) (azure.NamespaceInfo, error) {
+	ns, ok := a.arm.FindNamespace(fqdn)
+	if !ok {
+		return ns, fmt.Errorf("namespace %s is not in the tree; reload and try again", fqdn)
+	}
+	return ns, nil
+}
+
+// --- data-plane connections -----------------------------------------------
+
+func (a *App) conn(ctx context.Context, fqdn string) (*sb.Manager, error) {
+	a.connMu.Lock()
+	defer a.connMu.Unlock()
+	if c, ok := a.conns[fqdn]; ok {
+		return c.m, nil
+	}
+	m := sb.NewManager()
+	if err := m.Connect(ctx, fqdn, a.auth); err != nil {
+		return nil, err
+	}
+	a.conns[fqdn] = &nsConn{m: m, mode: "token"}
+	slog.Info("data-plane mode", "namespace", fqdn, "mode", "token")
+	return m, nil
+}
+
+// fallBack switches a namespace to shared-key auth, once. The key lives only in
+// the Manager's memory.
+func (a *App) fallBack(ctx context.Context, fqdn string) (*sb.Manager, error) {
+	a.connMu.Lock()
+	c := a.conns[fqdn]
+	if c == nil || c.fellBack {
+		a.connMu.Unlock()
+		return nil, errors.New("shared-key fallback already tried for this namespace")
+	}
+	c.fellBack = true
+	a.connMu.Unlock()
+
+	ns, err := a.findNamespace(fqdn)
+	if err != nil {
+		return nil, err
+	}
+	connString, err := a.arm.ListKeys(ctx, ns.ID)
+	if err != nil {
+		return nil, err
+	}
+	m := sb.NewManager()
+	if err := m.ConnectWithConnectionString(ctx, fqdn, connString); err != nil {
+		return nil, err
+	}
+
+	a.connMu.Lock()
+	old := c.m
+	c.m, c.mode = m, "keys"
+	a.connMu.Unlock()
+	old.Disconnect(ctx)
+	slog.Info("data-plane mode", "namespace", fqdn, "mode", "keys")
+	return m, nil
+}
+
+func (a *App) closeAll(ctx context.Context) {
+	a.connMu.Lock()
+	conns := a.conns
+	a.conns = map[string]*nsConn{}
+	a.connMu.Unlock()
+	for _, c := range conns {
+		c.m.Disconnect(ctx)
+	}
+}
+
+// onManager runs op against the namespace's manager. A token rejection triggers
+// the one-time key fallback and a retry.
+func onManager[T any](a *App, ctx context.Context, opName string, ref sb.EntityRef, op func(*sb.Manager) (T, error)) (T, error) {
+	var zero T
+	start := time.Now()
+
+	m, err := a.conn(ctx, ref.Namespace)
+	if err != nil {
+		return zero, err
+	}
+	res, err := op(m)
+	if err != nil && sb.IsAuthError(err) {
+		slog.Warn("data-plane auth rejected, trying keys fallback", "namespace", ref.Namespace, "op", opName)
+		fm, ferr := a.fallBack(ctx, ref.Namespace)
+		if ferr != nil {
+			slog.Error("keys fallback failed", "namespace", ref.Namespace, "error", ferr)
+			return zero, fmt.Errorf("%w (shared-key fallback failed: %v)", err, ferr)
+		}
+		res, err = op(fm)
+	}
+
+	attrs := []any{"op", opName, "namespace", ref.Namespace, "entity", ref.Path(), "duration_ms", time.Since(start).Milliseconds()}
+	if n, ok := resultCount(res); ok {
+		attrs = append(attrs, "count", n)
+	}
+	if err != nil {
+		slog.Error("data-plane op failed", append(attrs, "error", err)...)
+		return zero, err
+	}
+	slog.Info("data-plane op", attrs...)
+	return res, nil
+}
+
+func resultCount(res any) (int, bool) {
+	switch r := res.(type) {
+	case *sb.PeekPage:
+		return len(r.Messages), true
+	case *sb.LockedBatch:
+		return len(r.Messages), true
+	case *sb.OpResult:
+		return len(r.Succeeded), true
+	case *sb.TargetedResult:
+		return len(r.Succeeded), true
+	case *sb.PurgeResult:
+		return int(r.Deleted), true
+	}
+	return 0, false
 }
 
 // --- message browsing -----------------------------------------------------
@@ -183,36 +337,57 @@ func (a *App) ListRules(topic, subscription string) ([]sb.Rule, error) {
 func (a *App) Peek(ref sb.EntityRef, fromSequence int64, count int) (*sb.PeekPage, error) {
 	ctx, cancel := context.WithTimeout(a.context(), 45*time.Second)
 	defer cancel()
-	return a.manager.Peek(ctx, ref, fromSequence, count)
+	return onManager(a, ctx, "peek", ref, func(m *sb.Manager) (*sb.PeekPage, error) {
+		return m.Peek(ctx, ref, fromSequence, count)
+	})
 }
 
 // Lock pulls messages into a held lock so they can be settled individually.
 func (a *App) Lock(ref sb.EntityRef, count int, waitSeconds int) (*sb.LockedBatch, error) {
 	ctx, cancel := context.WithTimeout(a.context(), time.Duration(waitSeconds+15)*time.Second)
 	defer cancel()
-	return a.manager.Lock(ctx, ref, count, waitSeconds)
+	return onManager(a, ctx, "lock", ref, func(m *sb.Manager) (*sb.LockedBatch, error) {
+		return m.Lock(ctx, ref, count, waitSeconds)
+	})
 }
 
 func (a *App) HeldMessages(ref sb.EntityRef) []sb.Message {
-	return a.manager.HeldMessages(ref)
+	a.connMu.Lock()
+	c := a.conns[ref.Namespace]
+	var m *sb.Manager
+	if c != nil {
+		m = c.m
+	}
+	a.connMu.Unlock()
+	if m == nil {
+		return nil
+	}
+	return m.HeldMessages(ref)
 }
 
 func (a *App) Settle(ref sb.EntityRef, sequenceNumbers []int64, action string, reason, description string) (*sb.OpResult, error) {
 	ctx, cancel := context.WithTimeout(a.context(), 60*time.Second)
 	defer cancel()
-	return a.manager.Settle(ctx, ref, sequenceNumbers, sb.SettleAction(action), reason, description)
+	return onManager(a, ctx, "settle", ref, func(m *sb.Manager) (*sb.OpResult, error) {
+		return m.Settle(ctx, ref, sequenceNumbers, sb.SettleAction(action), reason, description)
+	})
 }
 
 func (a *App) RenewLocks(ref sb.EntityRef, sequenceNumbers []int64) (*sb.OpResult, error) {
 	ctx, cancel := context.WithTimeout(a.context(), 30*time.Second)
 	defer cancel()
-	return a.manager.RenewLocks(ctx, ref, sequenceNumbers)
+	return onManager(a, ctx, "renew", ref, func(m *sb.Manager) (*sb.OpResult, error) {
+		return m.RenewLocks(ctx, ref, sequenceNumbers)
+	})
 }
 
 func (a *App) ReleaseLocks(ref sb.EntityRef) error {
 	ctx, cancel := context.WithTimeout(a.context(), 30*time.Second)
 	defer cancel()
-	return a.manager.ReleaseLocks(ctx, ref)
+	_, err := onManager(a, ctx, "release", ref, func(m *sb.Manager) (struct{}, error) {
+		return struct{}{}, m.ReleaseLocks(ctx, ref)
+	})
+	return err
 }
 
 // --- destructive operations ----------------------------------------------
@@ -221,8 +396,10 @@ func (a *App) DeleteMessages(ref sb.EntityRef, sequenceNumbers []int64, scanLimi
 	ctx, done := a.opContext(5 * time.Minute)
 	defer done()
 
-	result, err := a.manager.DeleteBySequence(ctx, ref, sequenceNumbers, scanLimit)
-	a.emitRefresh(err)
+	result, err := onManager(a, ctx, "delete", ref, func(m *sb.Manager) (*sb.TargetedResult, error) {
+		return m.DeleteBySequence(ctx, ref, sequenceNumbers, scanLimit)
+	})
+	a.emitStale(err, ref)
 	return result, err
 }
 
@@ -230,8 +407,10 @@ func (a *App) DeadLetterMessages(ref sb.EntityRef, sequenceNumbers []int64, scan
 	ctx, done := a.opContext(5 * time.Minute)
 	defer done()
 
-	result, err := a.manager.DeadLetterBySequence(ctx, ref, sequenceNumbers, scanLimit, reason, description)
-	a.emitRefresh(err)
+	result, err := onManager(a, ctx, "deadletter", ref, func(m *sb.Manager) (*sb.TargetedResult, error) {
+		return m.DeadLetterBySequence(ctx, ref, sequenceNumbers, scanLimit, reason, description)
+	})
+	a.emitStale(err, ref)
 	return result, err
 }
 
@@ -239,8 +418,10 @@ func (a *App) ResubmitMessages(ref sb.EntityRef, sequenceNumbers []int64, opts s
 	ctx, done := a.opContext(5 * time.Minute)
 	defer done()
 
-	result, err := a.manager.Resubmit(ctx, ref, sequenceNumbers, opts)
-	a.emitRefresh(err)
+	result, err := onManager(a, ctx, "resubmit", ref, func(m *sb.Manager) (*sb.TargetedResult, error) {
+		return m.Resubmit(ctx, ref, sequenceNumbers, opts)
+	})
+	a.emitStale(err, ref)
 	return result, err
 }
 
@@ -255,19 +436,30 @@ func (a *App) PurgeEntity(ref sb.EntityRef, max int64, confirmation string) (*sb
 	ctx, done := a.opContext(30 * time.Minute)
 	defer done()
 
-	result, err := a.manager.Purge(ctx, ref, max)
-	a.emitRefresh(err)
+	result, err := onManager(a, ctx, "purge", ref, func(m *sb.Manager) (*sb.PurgeResult, error) {
+		return m.Purge(ctx, ref, max)
+	})
+	a.emitStale(err, ref)
 	return result, err
 }
 
 // --- sending --------------------------------------------------------------
 
+// sendRef is the stale-event target for a send. The target may be a topic, in
+// which case no selected subscription will match it, which is correct.
+func sendRef(opts sb.SendOptions) sb.EntityRef {
+	return sb.EntityRef{Namespace: opts.Namespace, Kind: sb.KindQueue, Name: opts.Entity}
+}
+
 func (a *App) SendMessage(opts sb.SendOptions) (string, error) {
 	ctx, cancel := context.WithTimeout(a.context(), 60*time.Second)
 	defer cancel()
 
-	msg, err := a.manager.Send(ctx, opts)
-	a.emitRefresh(err)
+	ref := sendRef(opts)
+	msg, err := onManager(a, ctx, "send", ref, func(m *sb.Manager) (string, error) {
+		return m.Send(ctx, opts)
+	})
+	a.emitStale(err, ref)
 	return msg, err
 }
 
@@ -286,6 +478,7 @@ func (a *App) SendBatch(opts sb.SendOptions, count int) (string, error) {
 	ctx, done := a.opContext(5 * time.Minute)
 	defer done()
 
+	ref := sendRef(opts)
 	base := opts
 	sent := 0
 	for i := 0; i < count; i++ {
@@ -306,39 +499,20 @@ func (a *App) SendBatch(opts sb.SendOptions, count int) (string, error) {
 			msg.Properties = copied
 		}
 
-		if _, err := a.manager.Send(ctx, msg); err != nil {
-			a.emitRefresh(nil)
+		if _, err := onManager(a, ctx, "send", ref, func(m *sb.Manager) (string, error) {
+			return m.Send(ctx, msg)
+		}); err != nil {
+			a.emitStale(nil, ref)
 			return "", fmt.Errorf("sent %d of %d before failing: %w", sent, count, err)
 		}
 		sent++
 	}
 
-	a.emitRefresh(nil)
+	a.emitStale(nil, ref)
 	return fmt.Sprintf("sent %d messages to %s", sent, opts.Entity), nil
 }
 
-// --- profiles and templates ----------------------------------------------
-
-func (a *App) ListProfiles() ([]config.Profile, error) {
-	if a.profiles == nil {
-		return nil, errors.New("profile storage is unavailable: " + a.storeErr)
-	}
-	return a.profiles.List()
-}
-
-func (a *App) SaveProfile(name, namespace, connString string, allowPlaintext bool) error {
-	if a.profiles == nil {
-		return errors.New("profile storage is unavailable: " + a.storeErr)
-	}
-	return a.profiles.Save(name, namespace, connString, allowPlaintext)
-}
-
-func (a *App) DeleteProfile(name string) error {
-	if a.profiles == nil {
-		return errors.New("profile storage is unavailable: " + a.storeErr)
-	}
-	return a.profiles.Delete(name)
-}
+// --- templates ------------------------------------------------------------
 
 func (a *App) ListTemplates() ([]config.Template, error) {
 	if a.templates == nil {
@@ -361,11 +535,11 @@ func (a *App) DeleteTemplate(name string) error {
 	return a.templates.Delete(name)
 }
 
-// emitRefresh tells the UI that entity counts are now stale. It fires only on
-// success, because a failed operation changed nothing worth re-fetching.
-func (a *App) emitRefresh(err error) {
+// emitStale tells the UI that an entity's counts are now stale. It fires only
+// on success, because a failed operation changed nothing worth re-fetching.
+func (a *App) emitStale(err error, ref sb.EntityRef) {
 	if err != nil || a.ctx == nil {
 		return
 	}
-	runtime.EventsEmit(a.ctx, "entities:stale")
+	runtime.EventsEmit(a.ctx, "entities:stale", ref)
 }

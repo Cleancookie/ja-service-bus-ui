@@ -5,6 +5,7 @@
 export type EntityKind = "queue" | "subscription";
 
 export interface EntityRef {
+  namespace: string;
   kind: EntityKind;
   topic: string;
   name: string;
@@ -20,51 +21,38 @@ export interface Counts {
   total: number;
 }
 
-export interface Queue {
-  name: string;
-  status: string;
-  counts: Counts;
-  sizeBytes: number;
-  maxSizeMb: number;
-  sessionsEnabled: boolean;
-  partitioned: boolean;
-  lockDuration: string;
-  defaultTtl: string;
-  maxDeliveryCount: number;
+export interface AuthInfo {
+  signedIn: boolean;
+  account: string;
+  tenantId: string;
+  logPath: string;
 }
 
-export interface Subscription {
+export interface AzSubscription {
+  id: string;
   name: string;
+  tenantId: string;
+}
+
+export interface NamespaceInfo {
+  id: string;
+  name: string;
+  fqdn: string;
+  resourceGroup: string;
+  location: string;
+  sku: string;
+}
+
+export interface EntityNode {
+  name: string;
+  kind: "queue" | "topic" | "subscription";
   topic: string;
   status: string;
-  counts: Counts;
-  sessionsEnabled: boolean;
-  lockDuration: string;
-  defaultTtl: string;
-  maxDeliveryCount: number;
-  forwardTo: string;
-  deadLetterOnExpiry: boolean;
-  deadLetterOnFilterError: boolean;
-  ruleCount: number;
 }
 
-export interface Topic {
-  name: string;
-  status: string;
-  sizeBytes: number;
-  maxSizeMb: number;
-  partitioned: boolean;
-  defaultTtl: string;
-  subscriptions: Subscription[] | null;
-  scheduledCount: number;
-}
-
-export interface Namespace {
-  name: string;
-  queues: Queue[] | null;
-  topics: Topic[] | null;
-  sku: string;
-  retrievedAt: string;
+export interface Entities {
+  queues: EntityNode[] | null;
+  topics: EntityNode[] | null;
 }
 
 export interface Rule {
@@ -150,6 +138,7 @@ export interface ResubmitOptions {
 }
 
 export interface SendOptions {
+  namespace: string;
   entity: string;
   body: string;
   contentType: string;
@@ -160,23 +149,6 @@ export interface SendOptions {
   partitionKey: string;
   applicationProperties: Record<string, unknown>;
   scheduleFor: string;
-}
-
-export interface ConnectionInfo {
-  connected: boolean;
-  namespace: string;
-  keyringAvailable: boolean;
-  keyringReason: string;
-  profilePath: string;
-  templatePath: string;
-  storeError: string;
-}
-
-export interface Profile {
-  name: string;
-  namespace: string;
-  lastUsed: string;
-  secretInFile: boolean;
 }
 
 export interface Template {
@@ -194,8 +166,8 @@ export interface Template {
 /** entityKey matches the Go side's identity, including the dead-letter flag. */
 export function entityKey(ref: EntityRef): string {
   return ref.kind === "queue"
-    ? `q:${ref.name}:${ref.deadLetter}`
-    : `s:${ref.topic}/${ref.name}:${ref.deadLetter}`;
+    ? `${ref.namespace}|q:${ref.name}:${ref.deadLetter}`
+    : `${ref.namespace}|s:${ref.topic}/${ref.name}:${ref.deadLetter}`;
 }
 
 /** entityLabel renders a ref the way Service Bus addresses it. */

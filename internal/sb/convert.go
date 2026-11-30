@@ -9,8 +9,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
+	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	"github.com/Azure/azure-sdk-for-go/sdk/messaging/azservicebus"
-	"github.com/Azure/azure-sdk-for-go/sdk/messaging/azservicebus/admin"
 )
 
 func derefString(s *string) string {
@@ -20,22 +20,26 @@ func derefString(s *string) string {
 	return *s
 }
 
-func derefBool(b *bool) bool { return b != nil && *b }
-
-func derefInt32(i *int32) int32 {
-	if i == nil {
-		return 0
+// IsAuthError reports whether err means the token was rejected for the data
+// plane, which is the trigger for the shared-key fallback.
+func IsAuthError(err error) bool {
+	if err == nil {
+		return false
 	}
-	return *i
-}
-
-func derefDuration(s *string) string { return derefString(s) }
-
-func derefStatus(s *admin.EntityStatus) string {
-	if s == nil {
-		return "Active"
+	var required *azidentity.AuthenticationRequiredError
+	if errors.As(err, &required) {
+		return false
 	}
-	return string(*s)
+	var respErr *azcore.ResponseError
+	if errors.As(err, &respErr) && (respErr.StatusCode == 401 || respErr.StatusCode == 403) {
+		return true
+	}
+	var sbErr *azservicebus.Error
+	if errors.As(err, &sbErr) && sbErr.Code == azservicebus.CodeUnauthorizedAccess {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "unauthorized") || strings.Contains(msg, "forbidden") || strings.Contains(msg, "claims")
 }
 
 // friendlyErr unwraps the Azure error envelopes into something worth showing a
@@ -49,9 +53,9 @@ func friendlyErr(err error) error {
 	if errors.As(err, &respErr) {
 		switch respErr.StatusCode {
 		case 401:
-			return errors.New("unauthorized - the shared access key was rejected")
+			return errors.New("unauthorized - access was rejected")
 		case 403:
-			return errors.New("forbidden - this policy lacks the required rights (Manage is needed to list entities)")
+			return errors.New("forbidden - your account lacks the required role on this namespace")
 		case 404:
 			return errors.New("not found - the entity does not exist in this namespace")
 		}
@@ -62,7 +66,7 @@ func friendlyErr(err error) error {
 	if errors.As(err, &sbErr) {
 		switch sbErr.Code {
 		case azservicebus.CodeUnauthorizedAccess:
-			return errors.New("unauthorized - the shared access key lacks rights on this entity")
+			return errors.New("unauthorized - access was rejected for this entity")
 		case azservicebus.CodeNotFound:
 			return errors.New("not found - the queue, topic or subscription does not exist")
 		case azservicebus.CodeLockLost:
@@ -75,7 +79,7 @@ func friendlyErr(err error) error {
 	// Auth failures against the management endpoint arrive as plain strings.
 	msg := err.Error()
 	if strings.Contains(msg, "401") && strings.Contains(strings.ToLower(msg), "unauthorized") {
-		return errors.New("unauthorized - the shared access key was rejected")
+		return errors.New("unauthorized - access was rejected")
 	}
 	return err
 }

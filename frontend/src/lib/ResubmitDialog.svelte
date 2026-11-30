@@ -1,6 +1,7 @@
 <script lang="ts">
   import Modal from "./Modal.svelte";
   import { app } from "./state.svelte";
+  import { targetOptions } from "./tree.svelte";
   import type { EntityRef, ResubmitOptions } from "./types";
 
   interface Props {
@@ -20,16 +21,7 @@
   let removeOriginal = $state(true);
   let scanLimit = $state(1000);
 
-  let targets = $derived([
-    ...(app.namespace?.topics ?? []).map((t) => ({
-      value: t.name,
-      label: `${t.name} (topic)`,
-    })),
-    ...(app.namespace?.queues ?? []).map((q) => ({
-      value: q.name,
-      label: `${q.name} (queue)`,
-    })),
-  ]);
+  let targets = $derived(targetOptions(app.ctx?.nsId ?? ""));
 
   let effectiveTarget = $derived(target.trim() || defaultTarget);
 </script>

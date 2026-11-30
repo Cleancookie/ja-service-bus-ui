@@ -2,13 +2,11 @@
 // It is the check the GUI cannot do for itself: send, browse, settle, and prove
 // the message actually went away.
 //
-// It reads the connection string from ASB_CONNECTION_STRING so the secret never
-// appears in a command line, shell history or process listing.
+// It authenticates with azidentity.DefaultAzureCredential (az login, env vars,
+// managed identity) and reads the namespace FQDN from ASB_NAMESPACE, optionally
+// via a .env file in the repo root:
 //
-// It also reads a .env file in the repo root if one is present, so the string
-// can be pasted once into a gitignored file instead of exported by hand:
-//
-//	ASB_CONNECTION_STRING=Endpoint=sb://...
+//	ASB_NAMESPACE=foo.servicebus.windows.net
 //
 //	go run ./cmd/smoke -topic alex-test-topic1 -subscription <name>
 //
@@ -25,6 +23,7 @@ import (
 
 	"asb-pro/internal/sb"
 
+	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	"github.com/joho/godotenv"
 )
 
@@ -32,14 +31,14 @@ var failures int
 
 func main() {
 	topic := flag.String("topic", "", "topic to test against")
-	subscription := flag.String("subscription", "", "subscription to browse (defaults to the first one found)")
+	subscription := flag.String("subscription", "", "subscription to browse (required with -topic)")
 	queue := flag.String("queue", "", "queue to test against instead of a topic")
 	write := flag.Bool("write", false, "send and then delete a test message")
 	flag.Parse()
 
 	// A real environment variable wins over the file, so a one-off run can
 	// override whatever is in .env without editing it.
-	if os.Getenv("ASB_CONNECTION_STRING") == "" {
+	if os.Getenv("ASB_NAMESPACE") == "" {
 		for _, candidate := range []string{".env", "../.env", "../../.env"} {
 			if err := godotenv.Load(candidate); err == nil {
 				fmt.Printf("  (loaded %s)\n", candidate)
@@ -48,64 +47,36 @@ func main() {
 		}
 	}
 
-	connString := os.Getenv("ASB_CONNECTION_STRING")
-	if connString == "" {
-		fmt.Fprintln(os.Stderr, "ASB_CONNECTION_STRING is not set, and no .env file provided it.")
-		fmt.Fprintln(os.Stderr, "")
-		fmt.Fprintln(os.Stderr, "Create a .env file in the repo root (it is gitignored) containing:")
-		fmt.Fprintln(os.Stderr, "  ASB_CONNECTION_STRING=Endpoint=sb://<ns>.servicebus.windows.net/;SharedAccessKeyName=...;SharedAccessKey=...")
+	fqdn := os.Getenv("ASB_NAMESPACE")
+	if fqdn == "" {
+		fmt.Fprintln(os.Stderr, "ASB_NAMESPACE is not set, and no .env file provided it.")
+		fmt.Fprintln(os.Stderr, "Set it to the namespace FQDN, e.g. foo.servicebus.windows.net, and run `az login`.")
+		os.Exit(2)
+	}
+
+	ref, err := targetRef(fqdn, *topic, *subscription, *queue)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 
+	cred, err := azidentity.NewDefaultAzureCredential(nil)
+	if err != nil {
+		fatal("credential failed: %v", err)
+	}
+
 	m := sb.NewManager()
 	defer m.Disconnect(context.Background())
 
 	step("connect")
-	ns, err := m.Connect(ctx, connString)
-	if err != nil {
+	if err := m.Connect(ctx, fqdn, cred); err != nil {
 		fatal("connect failed: %v", err)
 	}
-	ok("connected to %s", ns)
-
-	step("list namespace")
-	namespace, err := m.ListNamespace(ctx)
-	if err != nil {
-		fatal("listing failed: %v", err)
-	}
-	ok("%d queues, %d topics (sku %s)", len(namespace.Queues), len(namespace.Topics), namespace.SKU)
-
-	for _, t := range namespace.Topics {
-		fmt.Printf("    topic %-30s scheduled=%d subs=%d\n", t.Name, t.ScheduledCount, len(t.Subscriptions))
-		for _, s := range t.Subscriptions {
-			fmt.Printf("      sub %-28s active=%-6d dlq=%-6d maxDelivery=%d\n",
-				s.Name, s.Counts.Active, s.Counts.DeadLetter, s.MaxDelivery)
-		}
-	}
-	for _, q := range namespace.Queues {
-		fmt.Printf("    queue %-30s active=%-6d dlq=%d\n", q.Name, q.Counts.Active, q.Counts.DeadLetter)
-	}
-
-	ref, err := resolveRef(namespace, *topic, *subscription, *queue)
-	if err != nil {
-		fatal("%v", err)
-	}
+	ok("connected to %s", fqdn)
 	fmt.Printf("\n  target: %s\n\n", ref.Path())
-
-	if ref.Kind == sb.KindSubscription {
-		step("list rules")
-		rules, err := m.ListRules(ctx, ref.Topic, ref.Name)
-		if err != nil {
-			bad("listing rules failed: %v", err)
-		} else {
-			ok("%d rule(s)", len(rules))
-			for _, r := range rules {
-				fmt.Printf("    %-20s %-12s %s\n", r.Name, r.FilterType, r.SQLExpression)
-			}
-		}
-	}
 
 	step("peek (non-destructive)")
 	page, err := m.Peek(ctx, ref, 0, 10)
@@ -164,6 +135,7 @@ func runWriteChecks(ctx context.Context, m *sb.Manager, ref sb.EntityRef) {
 
 	step("send a test message")
 	msg, err := m.Send(ctx, sb.SendOptions{
+		Namespace:   ref.Namespace,
 		Entity:      target,
 		Body:        fmt.Sprintf(`{"marker":%q,"source":"asb-pro smoke test"}`, marker),
 		ContentType: "application/json",
@@ -251,32 +223,14 @@ func checkProp(m *sb.Message, key string, want any) {
 	}
 }
 
-func resolveRef(ns *sb.Namespace, topic, subscription, queue string) (sb.EntityRef, error) {
-	if queue != "" {
-		return sb.EntityRef{Kind: sb.KindQueue, Name: queue}, nil
+func targetRef(fqdn, topic, subscription, queue string) (sb.EntityRef, error) {
+	switch {
+	case queue != "":
+		return sb.EntityRef{Namespace: fqdn, Kind: sb.KindQueue, Name: queue}, nil
+	case topic != "" && subscription != "":
+		return sb.EntityRef{Namespace: fqdn, Kind: sb.KindSubscription, Topic: topic, Name: subscription}, nil
 	}
-
-	if topic == "" {
-		if len(ns.Topics) == 0 {
-			return sb.EntityRef{}, fmt.Errorf("no topics in this namespace and no -queue given")
-		}
-		topic = ns.Topics[0].Name
-	}
-
-	for _, t := range ns.Topics {
-		if t.Name != topic {
-			continue
-		}
-		if subscription != "" {
-			return sb.EntityRef{Kind: sb.KindSubscription, Topic: topic, Name: subscription}, nil
-		}
-		if len(t.Subscriptions) == 0 {
-			return sb.EntityRef{}, fmt.Errorf("topic %q has no subscriptions to browse", topic)
-		}
-		return sb.EntityRef{Kind: sb.KindSubscription, Topic: topic, Name: t.Subscriptions[0].Name}, nil
-	}
-
-	return sb.EntityRef{}, fmt.Errorf("topic %q not found in this namespace", topic)
+	return sb.EntityRef{}, fmt.Errorf("pass -queue, or both -topic and -subscription")
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

@@ -1,6 +1,9 @@
 package sb
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestEntityRefPath(t *testing.T) {
 	tests := []struct {
@@ -61,71 +64,41 @@ func TestEntityRefKeyDistinguishesTopics(t *testing.T) {
 }
 
 func TestEntityRefValidate(t *testing.T) {
-	if err := (EntityRef{Kind: KindQueue}).validate(); err == nil {
+	if err := (EntityRef{Namespace: "n", Kind: KindQueue}).validate(); err == nil {
 		t.Error("expected an error for a queue ref with no name")
 	}
-	if err := (EntityRef{Kind: KindSubscription, Name: "sub"}).validate(); err == nil {
+	if err := (EntityRef{Namespace: "n", Kind: KindSubscription, Name: "sub"}).validate(); err == nil {
 		t.Error("expected an error for a subscription ref with no topic")
 	}
-	if err := (EntityRef{Kind: KindQueue, Name: "q"}).validate(); err != nil {
+	if err := (EntityRef{Kind: KindQueue, Name: "q"}).validate(); err == nil {
+		t.Error("expected an error for a ref with no namespace")
+	}
+	if err := (EntityRef{Namespace: "n", Kind: KindQueue, Name: "q"}).validate(); err != nil {
 		t.Errorf("valid queue ref rejected: %v", err)
 	}
 }
 
-func TestNamespaceFromConnString(t *testing.T) {
-	tests := []struct {
-		name    string
-		input   string
-		want    string
-		wantErr bool
-	}{
-		{
-			name:  "standard",
-			input: "Endpoint=sb://alex-test-sb1.servicebus.windows.net/;SharedAccessKeyName=Root;SharedAccessKey=abc=",
-			want:  "alex-test-sb1.servicebus.windows.net",
-		},
-		{
-			name:  "no trailing slash",
-			input: "Endpoint=sb://ns.servicebus.windows.net;SharedAccessKeyName=Root;SharedAccessKey=abc=",
-			want:  "ns.servicebus.windows.net",
-		},
-		{
-			name:  "endpoint not first and lowercase key",
-			input: "SharedAccessKeyName=Root;endpoint=sb://ns2.servicebus.windows.net/;SharedAccessKey=abc=",
-			want:  "ns2.servicebus.windows.net",
-		},
-		{
-			name:  "entity path suffix is preserved as host only",
-			input: "Endpoint=sb://ns3.servicebus.windows.net/;SharedAccessKey=k;EntityPath=topic1",
-			want:  "ns3.servicebus.windows.net",
-		},
-		{
-			name:    "missing endpoint",
-			input:   "SharedAccessKeyName=Root;SharedAccessKey=abc=",
-			wantErr: true,
-		},
-		{
-			name:    "empty",
-			input:   "",
-			wantErr: true,
-		},
+func TestEntityRefKeyDistinguishesNamespaces(t *testing.T) {
+	a := EntityRef{Namespace: "a.servicebus.windows.net", Kind: KindQueue, Name: "q"}
+	b := EntityRef{Namespace: "b.servicebus.windows.net", Kind: KindQueue, Name: "q"}
+	if a.key() == b.key() {
+		t.Fatalf("same queue name in two namespaces shares key %q", a.key())
 	}
+}
 
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got, err := namespaceFromConnString(tc.input)
-			if tc.wantErr {
-				if err == nil {
-					t.Fatalf("expected an error, got %q", got)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("unexpected error: %v", err)
-			}
-			if got != tc.want {
-				t.Errorf("got %q, want %q", got, tc.want)
-			}
-		})
+func TestIsAuthError(t *testing.T) {
+	cases := map[string]bool{
+		"unauthorized - access was rejected": true,
+		"forbidden - nope":                   true,
+		"claims challenge required":          true,
+		"timeout":                            false,
+	}
+	for msg, want := range cases {
+		if got := IsAuthError(errors.New(msg)); got != want {
+			t.Errorf("%q: got %v want %v", msg, got, want)
+		}
+	}
+	if IsAuthError(nil) {
+		t.Error("nil is not an auth error")
 	}
 }

@@ -1029,3 +1029,133 @@ table.props td.v.empty {
   cursor: pointer;
   flex: 0 0 13px;
 }
+
+/* --- sign-in, lazy tree, count bar -------------------------------------- */
+
+.signin-card {
+  max-width: 360px;
+  text-align: center;
+}
+
+.signin-card .primary {
+  width: 100%;
+  padding: 9px 12px;
+}
+
+.signin-status {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 12.5px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+
+.signin-card .callout {
+  margin-top: 14px;
+  text-align: left;
+}
+
+.tree-note {
+  padding: 12px;
+  color: var(--dim);
+  font-size: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.tree-note.err,
+.node.err {
+  color: var(--red, #f85149);
+}
+
+.node .dim {
+  color: var(--dim);
+}
+
+.node .kind {
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 700;
+  width: 14px;
+  height: 14px;
+  line-height: 14px;
+  text-align: center;
+  border-radius: 3px;
+  background: #30363d;
+  color: var(--muted);
+  flex: 0 0 14px;
+}
+
+.node .kind.queue {
+  background: #2f81f733;
+  color: #79c0ff;
+}
+
+.node .kind.topic {
+  background: #a371f733;
+  color: #d2a8ff;
+}
+
+.node .kind.subscription {
+  background: #3fb95033;
+  color: #7ee787;
+}
+
+.crumbs {
+  padding: 8px 12px 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+.crumbs .sepc {
+  color: var(--dim);
+  margin: 0 4px;
+}
+
+.crumbs .last {
+  color: var(--text);
+}
+
+.countbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.countbar strong {
+  color: var(--text);
+  font-family: var(--mono);
+}
+
+.countbar .dlc strong {
+  color: var(--amber);
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.seg button {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+
+.seg button.on {
+  background: var(--bg-active);
+  color: var(--text);
+}
