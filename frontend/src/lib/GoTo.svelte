@@ -17,6 +17,10 @@
   let query = $state("");
   let selected = $state(0);
   let list: HTMLDivElement | undefined = $state();
+  let input: HTMLInputElement | undefined = $state();
+
+  // autofocus only applies on page load, not to elements mounted later.
+  $effect(() => input?.focus());
 
   let results = $derived(rankCandidates(query, all, (e) => e.path).slice(0, MAX_ROWS));
 
@@ -68,9 +72,8 @@
   <div class="goto" role="dialog" aria-modal="true" aria-label="Go to">
     <div class="goto-head">
       <span class="goto-tag">Go to</span>
-      <!-- svelte-ignore a11y_autofocus -->
       <input
-        autofocus
+        bind:this={input}
         bind:value={query}
         {onkeydown}
         placeholder="Queue or subscription…"
