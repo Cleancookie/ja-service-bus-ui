@@ -12,6 +12,7 @@ import (
 	"asb-pro/internal/azure"
 	"asb-pro/internal/config"
 	"asb-pro/internal/sb"
+	"asb-pro/internal/selfupdate"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -47,6 +48,10 @@ type App struct {
 	// permits at a time (purge, or a deep scan).
 	opMu     sync.Mutex
 	opCancel context.CancelFunc
+
+	updates *selfupdate.Checker
+	// relaunch is the exe to start once the window has closed, after an update.
+	relaunch string
 }
 
 func NewApp(dir, logPath string) (*App, error) {
@@ -61,6 +66,12 @@ func NewApp(dir, logPath string) (*App, error) {
 		cache:   cache,
 		logPath: logPath,
 		conns:   map[string]*nsConn{},
+		updates: selfupdate.GitHub(),
+	}
+	if exe, err := executable(); err == nil {
+		selfupdate.Cleanup(exe)
+	} else {
+		slog.Warn("update cleanup skipped", "error", err)
 	}
 
 	templates, err := config.NewTemplateStore()

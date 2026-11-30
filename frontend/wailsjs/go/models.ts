@@ -524,3 +524,28 @@ export namespace sb {
 
 }
 
+export namespace selfupdate {
+	
+	export class Release {
+	    current: string;
+	    latest: string;
+	    newer: boolean;
+	    notes: string;
+	    url: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Release(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.current = source["current"];
+	        this.latest = source["latest"];
+	        this.newer = source["newer"];
+	        this.notes = source["notes"];
+	        this.url = source["url"];
+	    }
+	}
+
+}
+

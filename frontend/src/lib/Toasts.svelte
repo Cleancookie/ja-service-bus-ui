@@ -9,6 +9,10 @@
         <div>{t.text}</div>
         {#if t.detail}<div class="detail">{t.detail}</div>{/if}
       </div>
+      {#if t.action}
+        {@const act = t.action}
+        <button class="tiny" onclick={() => { dismissToast(t.id); act.run(); }}>{act.label}</button>
+      {/if}
       <button class="ghost tiny" onclick={() => dismissToast(t.id)} aria-label="Dismiss">✕</button>
     </div>
   {/each}

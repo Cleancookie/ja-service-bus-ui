@@ -4,6 +4,7 @@ import (
 	"embed"
 	"log/slog"
 	"os"
+	"os/exec"
 
 	"asb-pro/internal/azure"
 	"asb-pro/internal/logging"
@@ -17,6 +18,9 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// version is stamped at link time by the Makefile (-ldflags "-X main.version=...").
+var version = "dev"
+
 func main() {
 	dir, err := azure.Dir()
 	if err != nil {
@@ -24,7 +28,7 @@ func main() {
 		os.Exit(1)
 	}
 	logPath := logging.Setup(dir)
-	slog.Info("asb-pro starting", "log", logPath)
+	slog.Info("asb-pro starting", "version", version, "log", logPath)
 
 	app, err := NewApp(dir, logPath)
 	if err != nil {
@@ -33,7 +37,7 @@ func main() {
 	}
 
 	err = wails.Run(&options.App{
-		Title:     "asb-pro",
+		Title:     "asb-pro " + version,
 		Width:     1440,
 		Height:    900,
 		MinWidth:  1000,
@@ -58,5 +62,12 @@ func main() {
 
 	if err != nil {
 		slog.Error("wails exited", "error", err)
+	}
+
+	if app.relaunch != "" {
+		slog.Info("relaunching after update", "exe", app.relaunch)
+		if err := exec.Command(app.relaunch).Start(); err != nil {
+			slog.Error("relaunch failed", "error", err)
+		}
 	}
 }

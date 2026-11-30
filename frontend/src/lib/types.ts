@@ -21,6 +21,15 @@ export interface Counts {
   total: number;
 }
 
+export interface UpdateRelease {
+  current: string;
+  /** Empty when nothing has been released yet. */
+  latest: string;
+  newer: boolean;
+  notes: string;
+  url: string;
+}
+
 export interface AuthInfo {
   signedIn: boolean;
   account: string;

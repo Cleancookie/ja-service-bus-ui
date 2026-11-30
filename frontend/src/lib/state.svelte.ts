@@ -8,6 +8,12 @@ export interface Toast {
   kind: "info" | "success" | "warn" | "error";
   text: string;
   detail?: string;
+  action?: ToastAction;
+}
+
+export interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 let nextToastId = 1;
@@ -51,12 +57,14 @@ export function toast(
   kind: Toast["kind"],
   text: string,
   detail?: string,
+  action?: ToastAction,
 ): void {
-  const entry: Toast = { id: nextToastId++, kind, text, detail };
+  const entry: Toast = { id: nextToastId++, kind, text, detail, action };
   app.toasts.push(entry);
 
   // Errors stay until dismissed: they usually carry a line worth reading.
-  if (kind !== "error") {
+  // Actionable toasts stay too, so the button is still there when the user looks.
+  if (kind !== "error" && !action) {
     setTimeout(() => dismissToast(entry.id), kind === "warn" ? 8000 : 4000);
   }
 }

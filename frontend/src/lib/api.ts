@@ -21,9 +21,15 @@ import type {
   SendOptions,
   TargetedResult,
   Template,
+  UpdateRelease,
 } from "./types";
 
 const cast = <T,>(value: unknown): T => value as T;
+
+export const version = () => App.Version();
+export const checkUpdate = () => App.CheckUpdate().then(cast<UpdateRelease>);
+export const downloadUpdate = () => App.DownloadUpdate().then(cast<UpdateRelease>);
+export const applyUpdate = () => App.ApplyUpdate();
 
 export const authStatus = () => App.AuthStatus().then(cast<AuthInfo>);
 export const signIn = () => App.SignIn().then(cast<AuthInfo>);

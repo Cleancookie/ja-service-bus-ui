@@ -16,6 +16,7 @@
   import Sidebar from "./lib/Sidebar.svelte";
   import SignIn from "./lib/SignIn.svelte";
   import Toasts from "./lib/Toasts.svelte";
+  import { checkForUpdate, installUpdate, update } from "./lib/update.svelte";
 
   type Dialog =
     | { kind: "none" }
@@ -67,6 +68,11 @@
       if (app.auth.signedIn) goTo = !goTo;
     }
   }
+
+  // Independent of sign-in: the release check needs no Azure session.
+  $effect(() => {
+    checkForUpdate();
+  });
 
   // --- auth ---------------------------------------------------------------
 
@@ -360,6 +366,13 @@
   <span class="brand">asb<span>-pro</span></span>
   {#if app.selected && app.ctx}<span class="ns">{current?.path ?? app.selected.namespace}</span>{/if}
   <span class="spacer"></span>
+  {#if update.staged}
+    <button class="tiny" onclick={installUpdate}>Restart to update</button>
+  {:else if update.release?.newer}
+    <button class="tiny" disabled={update.downloading} onclick={installUpdate}>
+      {update.downloading ? "Downloading…" : `Update ${update.release.latest}`}
+    </button>
+  {/if}
   {#if app.auth.signedIn}
     <button
       class="tiny"
@@ -526,6 +539,7 @@
       <span>Ready</span>
     {/if}
     <span class="spacer"></span>
+    <span title="asb-pro version">{update.version}</span>
   </div>
 {/if}
 
