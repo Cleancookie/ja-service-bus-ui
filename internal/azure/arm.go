@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"asb-pro/internal/sb"
+	"ja-service-bus-ui/internal/sb"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore/arm"

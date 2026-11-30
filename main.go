@@ -6,8 +6,8 @@ import (
 	"os"
 	"os/exec"
 
-	"asb-pro/internal/azure"
-	"asb-pro/internal/logging"
+	"ja-service-bus-ui/internal/azure"
+	"ja-service-bus-ui/internal/logging"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -28,7 +28,7 @@ func main() {
 		os.Exit(1)
 	}
 	logPath := logging.Setup(dir)
-	slog.Info("asb-pro starting", "version", version, "log", logPath)
+	slog.Info("ja-service-bus-ui starting", "version", version, "log", logPath)
 
 	app, err := NewApp(dir, logPath)
 	if err != nil {
@@ -37,7 +37,7 @@ func main() {
 	}
 
 	err = wails.Run(&options.App{
-		Title:     "asb-pro " + version,
+		Title:     "ja-service-bus-ui " + version,
 		Width:     1440,
 		Height:    900,
 		MinWidth:  1000,

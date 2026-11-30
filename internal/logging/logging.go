@@ -11,13 +11,13 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 )
 
-// Setup installs the default logger: JSON to <dir>/asb-pro.log (append) and
+// Setup installs the default logger: JSON to <dir>/ja-service-bus-ui.log (append) and
 // text to stderr. It returns the log path. If the file cannot be opened, only
 // stderr logging is used.
 func Setup(dir string) string {
 	defer forwardAzureAuthLogs()
 	stderr := slog.NewTextHandler(os.Stderr, nil)
-	path := filepath.Join(dir, "asb-pro.log")
+	path := filepath.Join(dir, "ja-service-bus-ui.log")
 
 	if err := os.MkdirAll(dir, 0o700); err == nil {
 		if f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {

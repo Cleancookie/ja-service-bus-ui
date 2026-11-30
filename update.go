@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"asb-pro/internal/selfupdate"
+	"ja-service-bus-ui/internal/selfupdate"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )

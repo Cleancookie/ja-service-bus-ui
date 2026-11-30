@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"asb-pro/internal/sb"
+	"ja-service-bus-ui/internal/sb"
 
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	"github.com/joho/godotenv"
@@ -127,7 +127,7 @@ func main() {
 // runWriteChecks proves the full mutation path: a message that is sent must
 // become visible to a peek, and must be gone after a targeted delete.
 func runWriteChecks(ctx context.Context, m *sb.Manager, ref sb.EntityRef) {
-	marker := fmt.Sprintf("asb-pro-smoke-%d", time.Now().UnixNano())
+	marker := fmt.Sprintf("ja-service-bus-ui-smoke-%d", time.Now().UnixNano())
 	target := ref.Name
 	if ref.Kind == sb.KindSubscription {
 		target = ref.Topic
@@ -137,9 +137,9 @@ func runWriteChecks(ctx context.Context, m *sb.Manager, ref sb.EntityRef) {
 	msg, err := m.Send(ctx, sb.SendOptions{
 		Namespace:   ref.Namespace,
 		Entity:      target,
-		Body:        fmt.Sprintf(`{"marker":%q,"source":"asb-pro smoke test"}`, marker),
+		Body:        fmt.Sprintf(`{"marker":%q,"source":"ja-service-bus-ui smoke test"}`, marker),
 		ContentType: "application/json",
-		Subject:     "asb-pro.smoke",
+		Subject:     "ja-service-bus-ui.smoke",
 		MessageID:   marker,
 		Properties: map[string]any{
 			"marker":    marker,

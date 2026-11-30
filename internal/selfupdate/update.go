@@ -22,10 +22,10 @@ import (
 
 const (
 	// Asset and Sums are the file names the release workflow attaches.
-	Asset = "asb-pro.exe"
+	Asset = "ja-service-bus-ui.exe"
 	Sums  = "SHA256SUMS"
 
-	latestURL = "https://api.github.com/repos/Cleancookie/asb-pro/releases/latest"
+	latestURL = "https://api.github.com/repos/Cleancookie/ja-service-bus-ui/releases/latest"
 	maxAsset  = 256 << 20
 	maxSums   = 64 << 10
 )
@@ -159,7 +159,7 @@ func (c *Checker) get(ctx context.Context, url string) (*http.Response, error) {
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "asb-pro")
+	req.Header.Set("User-Agent", "ja-service-bus-ui")
 	return c.HTTP.Do(req)
 }
 

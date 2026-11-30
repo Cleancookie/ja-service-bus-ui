@@ -23,7 +23,7 @@
 
 <div class="connect-screen">
   <div class="connect-card signin-card">
-    <h1>asb<span>-pro</span></h1>
+    <h1>ja-service-bus<span>-ui</span></h1>
     <p class="sub">
       A fast browser for Azure Service Bus queues, topics and subscriptions.
     </p>

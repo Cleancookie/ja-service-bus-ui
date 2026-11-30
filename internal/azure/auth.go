@@ -35,7 +35,7 @@ func Dir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(base, "asb-pro"), nil
+	return filepath.Join(base, "ja-service-bus-ui"), nil
 }
 
 // Auth owns the interactive credential. It implements azcore.TokenCredential
@@ -60,7 +60,7 @@ func NewAuth(dir, tenant string) (*Auth, error) {
 	}
 	a := &Auth{recordPath: filepath.Join(dir, "auth-record.json"), tenant: tenant}
 
-	c, err := azcache.New(&azcache.Options{Name: "asb-pro"})
+	c, err := azcache.New(&azcache.Options{Name: "ja-service-bus-ui"})
 	if err != nil {
 		slog.Warn("persistent token cache unavailable, using in-memory cache", "error", err)
 	} else {

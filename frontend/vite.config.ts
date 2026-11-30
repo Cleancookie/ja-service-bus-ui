@@ -9,7 +9,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 // drops it and a fresh clone stops building.
 function keepDistTracked(): Plugin {
   return {
-    name: "asb-pro:keep-dist-tracked",
+    name: "ja-service-bus-ui:keep-dist-tracked",
     apply: "build",
     closeBundle() {
       writeFileSync(resolve(__dirname, "dist/.gitkeep"), "");

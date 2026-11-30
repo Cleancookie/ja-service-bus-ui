@@ -1,4 +1,4 @@
-# asb-pro
+# ja-service-bus-ui
 
 A fast desktop browser for Azure Service Bus queues, topics and subscriptions.
 Built with [Wails](https://wails.io) (Go + Svelte 5).
@@ -75,8 +75,8 @@ consent.
 
 ## Install / update
 
-1. Download `asb-pro.exe` from the [latest GitHub release](https://github.com/Cleancookie/asb-pro/releases/latest).
-2. Run it from a user-writable folder such as `%LOCALAPPDATA%\Programs\asb-pro`,
+1. Download `ja-service-bus-ui.exe` from the [latest GitHub release](https://github.com/Cleancookie/ja-service-bus-ui/releases/latest).
+2. Run it from a user-writable folder such as `%LOCALAPPDATA%\Programs\ja-service-bus-ui`,
    not Program Files: the app replaces its own exe when it updates.
 3. The exe is unsigned, so SmartScreen warns on first run: **More info -> Run anyway**.
 
@@ -90,7 +90,7 @@ It tags, pushes, and the `release` workflow builds and publishes the exe.
 
 ```bash
 # Windows executable (cross-compiles cleanly from Linux/macOS)
-wails build -platform windows/amd64      # -> build/bin/asb-pro.exe
+wails build -platform windows/amd64      # -> build/bin/ja-service-bus-ui.exe
 
 # Native build / hot-reload dev server
 wails dev

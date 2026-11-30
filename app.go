@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"asb-pro/internal/azure"
-	"asb-pro/internal/config"
-	"asb-pro/internal/sb"
-	"asb-pro/internal/selfupdate"
+	"ja-service-bus-ui/internal/azure"
+	"ja-service-bus-ui/internal/config"
+	"ja-service-bus-ui/internal/sb"
+	"ja-service-bus-ui/internal/selfupdate"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )

@@ -43,7 +43,7 @@ func NewTemplateStore() (*TemplateStore, error) {
 	if err != nil {
 		return nil, fmt.Errorf("cannot locate a config directory: %w", err)
 	}
-	dir = filepath.Join(dir, "asb-pro")
+	dir = filepath.Join(dir, "ja-service-bus-ui")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("cannot create %s: %w", dir, err)
 	}
@@ -72,7 +72,7 @@ func builtIns() []Template {
     "currency": "GBP"
   }
 }`,
-			Properties: map[string]any{"eventType": "order.created", "source": "asb-pro"},
+			Properties: map[string]any{"eventType": "order.created", "source": "ja-service-bus-ui"},
 			BuiltIn:    true,
 		},
 		{
@@ -81,7 +81,7 @@ func builtIns() []Template {
 			ContentType: "application/json",
 			Subject:     "order.created",
 			Body:        `{"eventId": "broken", "data": {`,
-			Properties:  map[string]any{"eventType": "order.created", "source": "asb-pro"},
+			Properties:  map[string]any{"eventType": "order.created", "source": "ja-service-bus-ui"},
 			BuiltIn:     true,
 		},
 		{
@@ -96,7 +96,7 @@ func builtIns() []Template {
 				"tenantId": "tenant-001",
 				"isRetry":  false,
 				"attempt":  1,
-				"source":   "asb-pro",
+				"source":   "ja-service-bus-ui",
 			},
 			BuiltIn: true,
 		},
@@ -105,8 +105,8 @@ func builtIns() []Template {
 			Description: "Non-JSON body, for checking content-type handling",
 			ContentType: "text/plain",
 			Subject:     "text.test",
-			Body:        "hello from asb-pro",
-			Properties:  map[string]any{"source": "asb-pro"},
+			Body:        "hello from ja-service-bus-ui",
+			Properties:  map[string]any{"source": "ja-service-bus-ui"},
 			BuiltIn:     true,
 		},
 	}

@@ -2,8 +2,8 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 BIN_DIR   := build/bin
-EXE       := $(BIN_DIR)/asb-pro.exe
-LOG       := $(BIN_DIR)/asb-pro.log
+EXE       := $(BIN_DIR)/ja-service-bus-ui.exe
+LOG       := $(BIN_DIR)/ja-service-bus-ui.log
 FRONTEND  := frontend
 DIST      := $(FRONTEND)/dist
 NODE_MODS := $(FRONTEND)/node_modules
@@ -20,7 +20,7 @@ WEB_SRC   := $(shell find $(FRONTEND)/src -type f 2>/dev/null) \
 
 .PHONY: help
 help:
-	@echo 'asb-pro'
+	@echo 'ja-service-bus-ui'
 	@echo
 	@echo '  make windows      cross-compile $(EXE)'
 	@echo '  make open         build, then launch $(EXE) in the background'
@@ -44,7 +44,7 @@ windows: $(EXE)
 # binding needs no cgo.
 $(EXE): $(GO_SRC) $(DIST) wails.json
 	@mkdir -p $(BIN_DIR)
-	wails build -platform windows/amd64 -s -ldflags "$(LDFLAGS)" -o asb-pro.exe
+	wails build -platform windows/amd64 -s -ldflags "$(LDFLAGS)" -o ja-service-bus-ui.exe
 
 # Launch detached so the terminal stays usable; stdout/stderr go to the log.
 .PHONY: open
@@ -92,9 +92,9 @@ release: check
 	@git merge-base --is-ancestor origin/main HEAD || { echo 'origin/main has commits main lacks: pull first'; exit 1; }
 	$(eval V ?= $(shell scripts/next-version.sh))
 	@[[ "$(V)" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$$ ]] || { echo 'V must look like v1.2.3'; exit 1; }
-	git tag -a $(V) -m "asb-pro $(V)"
+	git tag -a $(V) -m "ja-service-bus-ui $(V)"
 	git push --atomic origin main $(V)
-	@echo "released $(V): https://github.com/Cleancookie/asb-pro/actions"
+	@echo "released $(V): https://github.com/Cleancookie/ja-service-bus-ui/actions"
 
 # --- housekeeping ------------------------------------------------------------------
 

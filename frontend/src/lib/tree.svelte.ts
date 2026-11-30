@@ -5,7 +5,7 @@
 import * as api from "./api";
 import type { AzSubscription, Entities, EntityNode, NamespaceInfo } from "./types";
 
-const STORE_KEY = "asb-pro.expanded";
+const STORE_KEY = "ja-service-bus-ui.expanded";
 
 function loadExpanded(): Record<string, true> {
   try {

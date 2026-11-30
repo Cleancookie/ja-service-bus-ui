@@ -19,7 +19,7 @@ export async function checkForUpdate(): Promise<void> {
     console.info("update check", r);
     if (!r.newer) return;
     update.release = r;
-    toast("info", `asb-pro ${r.latest} is available (you have ${r.current})`, undefined, {
+    toast("info", `ja-service-bus-ui ${r.latest} is available (you have ${r.current})`, undefined, {
       label: "Download",
       run: downloadUpdate,
     });
@@ -34,7 +34,7 @@ export async function downloadUpdate(): Promise<void> {
   try {
     const r = await api.downloadUpdate();
     update.staged = true;
-    toast("success", `asb-pro ${r.latest} downloaded`, undefined, {
+    toast("success", `ja-service-bus-ui ${r.latest} downloaded`, undefined, {
       label: "Restart now",
       run: applyUpdate,
     });

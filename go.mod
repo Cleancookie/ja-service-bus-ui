@@ -1,4 +1,4 @@
-module asb-pro
+module ja-service-bus-ui
 
 go 1.26.0
 

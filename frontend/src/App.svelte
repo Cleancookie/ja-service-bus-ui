@@ -30,7 +30,7 @@
   let dialog = $state<Dialog>({ kind: "none" });
   let scanLimit = $state(1000);
   let lockCount = $state(10);
-  let dlReason = $state("Removed via asb-pro");
+  let dlReason = $state("Removed via ja-service-bus-ui");
   let dlDescription = $state("");
 
   let selectedList = $derived([...app.selectedSeqs]);
@@ -363,7 +363,7 @@
 <svelte:window onkeydown={onwindowkeydown} />
 
 <div class="titlebar">
-  <span class="brand">asb<span>-pro</span></span>
+  <span class="brand">ja-service-bus<span>-ui</span></span>
   {#if app.selected && app.ctx}<span class="ns">{current?.path ?? app.selected.namespace}</span>{/if}
   <span class="spacer"></span>
   {#if update.staged}
@@ -539,7 +539,7 @@
       <span>Ready</span>
     {/if}
     <span class="spacer"></span>
-    <span title="asb-pro version">{update.version}</span>
+    <span title="ja-service-bus-ui version">{update.version}</span>
   </div>
 {/if}
 
