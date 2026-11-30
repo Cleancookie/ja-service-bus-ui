@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { app } from "./state.svelte";
+  import { app, toast } from "./state.svelte";
+  import { ClipboardSetText } from "../../wailsjs/runtime/runtime";
   import { tick } from "svelte";
   import {
     tree, toggle, loadNode, reload, rootError, rootLoading, treeLoading, reveal, PATH_SEP,
@@ -20,6 +21,7 @@
     open: boolean;
     retry?: string;
     sel?: Selection;
+    path?: string[];
   };
 
   let filter = $state("");
@@ -50,7 +52,7 @@
     const keep = hit(...path) || (needle && kept.length > 0);
     if (!keep) return [];
     const open = !!tree.expanded[id] || (needle && kept.length > 0);
-    return [{ ...base, open }, ...(open ? [...status(id, base.depth + 1), ...kept] : [])];
+    return [{ ...base, open, path }, ...(open ? [...status(id, base.depth + 1), ...kept] : [])];
   }
 
   function build(): Row[] {
@@ -70,6 +72,7 @@
           entRows.push({
             id: `q|${ns.id}|${q.name}`, depth: 3, type: "queue", label: q.name,
             expandable: false, open: false, sel: mk("queue", "", q.name),
+            path: [s.name, ns.name, q.name],
           });
         }
         for (const t of ent?.topics ?? []) {
@@ -80,6 +83,7 @@
             subs.push({
               id: `u|${ns.id}|${t.name}|${u.name}`, depth: 4, type: "subscription", label: u.name,
               expandable: false, open: false, sel: mk("subscription", t.name, u.name),
+              path: [s.name, ns.name, t.name, u.name],
             });
           }
           entRows.push(...node(tid, { id: tid, depth: 3, type: "topic", label: t.name, expandable: true, open: false }, subs, s.name, ns.name, t.name));
@@ -120,6 +124,23 @@
       }
     });
   });
+
+  let menu = $state<{ x: number; y: number; row: Row } | null>(null);
+
+  function openMenu(e: MouseEvent, r: Row) {
+    e.preventDefault();
+    menu = { x: e.clientX, y: e.clientY, row: r };
+  }
+
+  async function copy(text: string) {
+    menu = null;
+    try {
+      await ClipboardSetText(text);
+      toast("success", "Copied", text);
+    } catch (err) {
+      toast("error", "Copy failed", String(err));
+    }
+  }
 
   const kindTag: Record<string, string> = { queue: "Q", topic: "T", subscription: "S" };
   let selectedId = $derived(
@@ -182,6 +203,7 @@
           tabindex="0"
           onclick={() => activate(r)}
           onkeydown={(e) => e.key === "Enter" && activate(r)}
+          oncontextmenu={(e) => openMenu(e, r)}
         >
           <span class="caret" class:open={r.open}>{r.expandable ? "▶" : ""}</span>
           {#if kindTag[r.type]}
@@ -197,3 +219,18 @@
     {/if}
   </div>
 </div>
+
+<svelte:window
+  onclick={() => (menu = null)}
+  onblur={() => (menu = null)}
+  onkeydown={(e) => e.key === "Escape" && (menu = null)}
+/>
+
+{#if menu}
+  <div class="ctx-menu" role="menu" style="left:{menu.x}px; top:{menu.y}px">
+    <button role="menuitem" onclick={() => menu && copy(menu.row.label)}>Copy name</button>
+    <button role="menuitem" onclick={() => menu && copy((menu.row.path ?? [menu.row.label]).join(PATH_SEP))}>
+      Copy path
+    </button>
+  </div>
+{/if}
