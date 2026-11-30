@@ -2,7 +2,7 @@
   import { EventsOn } from "../wailsjs/runtime/runtime";
   import * as api from "./lib/api";
   import { app, resetMessages, toast, withBusy } from "./lib/state.svelte";
-  import { findNamespace, restore, tree } from "./lib/tree.svelte";
+  import { entries, findNamespace, restore, revealEntry, tree, type Entry, type Selection } from "./lib/tree.svelte";
   import { count } from "./lib/format";
   import { entityLabel, type EntityRef, type ResubmitOptions } from "./lib/types";
 
@@ -12,7 +12,8 @@
   import ResubmitDialog from "./lib/ResubmitDialog.svelte";
   import RulesDialog from "./lib/RulesDialog.svelte";
   import SendDialog from "./lib/SendDialog.svelte";
-  import Sidebar, { type Selection } from "./lib/Sidebar.svelte";
+  import GoTo from "./lib/GoTo.svelte";
+  import Sidebar from "./lib/Sidebar.svelte";
   import SignIn from "./lib/SignIn.svelte";
   import Toasts from "./lib/Toasts.svelte";
 
@@ -42,16 +43,30 @@
     return app.selected.deadLetter ? app.counts.deadLetter : app.counts.active;
   });
 
-  let crumbs = $derived(
-    app.selected && app.ctx
-      ? [
-          app.ctx.subName,
-          app.ctx.nsName,
-          ...(app.selected.kind === "subscription" ? [app.selected.topic] : []),
-          app.selected.name,
-        ]
-      : [],
-  );
+  let goTo = $state(false);
+
+  let current = $derived.by(() => {
+    const sel = app.selected;
+    const nsId = app.ctx?.nsId;
+    if (!sel || !nsId) return undefined;
+    return entries().find(
+      (e) => e.sel.nsId === nsId && e.sel.kind === sel.kind && e.sel.topic === sel.topic && e.sel.name === sel.name,
+    );
+  });
+  let crumbs = $derived(current?.parts ?? []);
+
+  function pick(e: Entry) {
+    goTo = false;
+    selectEntity(e.sel);
+    revealEntry(e);
+  }
+
+  function onwindowkeydown(e: KeyboardEvent) {
+    if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "p") {
+      e.preventDefault();
+      if (app.auth.signedIn) goTo = !goTo;
+    }
+  }
 
   // --- auth ---------------------------------------------------------------
 
@@ -339,9 +354,11 @@
   }
 </script>
 
+<svelte:window onkeydown={onwindowkeydown} />
+
 <div class="titlebar">
   <span class="brand">asb<span>-pro</span></span>
-  {#if app.selected && app.ctx}<span class="ns">{app.selected.namespace}</span>{/if}
+  {#if app.selected && app.ctx}<span class="ns">{current?.path ?? app.selected.namespace}</span>{/if}
   <span class="spacer"></span>
   {#if app.auth.signedIn}
     <button
@@ -383,12 +400,14 @@
           {/each}
         </div>
         <div class="countbar">
-          <span>Active <strong>{app.counts ? count(app.counts.active) : "…"}</strong></span>
-          <span>·</span>
-          <span class="dlc">Dead-letter <strong>{app.counts ? count(app.counts.deadLetter) : "…"}</strong></span>
           <span class="seg">
-            <button class:on={!app.selected.deadLetter} onclick={() => setDeadLetter(false)}>Active</button>
-            <button class:on={app.selected.deadLetter} onclick={() => setDeadLetter(true)}>Dead-letter</button>
+            <button class:on={!app.selected.deadLetter} onclick={() => setDeadLetter(false)}>
+              Active <strong>{app.counts ? count(app.counts.active) : "–"}</strong>
+            </button>
+            <button class:on={app.selected.deadLetter} onclick={() => setDeadLetter(true)}>
+              Dead-letter
+              <strong class:warn={(app.counts?.deadLetter ?? 0) > 0}>{app.counts ? count(app.counts.deadLetter) : "–"}</strong>
+            </button>
           </span>
         </div>
         <div class="toolbar">
@@ -595,6 +614,10 @@
       There is no undo.
     </div>
   </ConfirmDialog>
+{/if}
+
+{#if goTo}
+  <GoTo onpick={pick} onclose={() => (goTo = false)} />
 {/if}
 
 <Toasts />

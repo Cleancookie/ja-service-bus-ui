@@ -1,14 +1,10 @@
 <script lang="ts">
   import { app } from "./state.svelte";
-  import { tree, toggle, loadNode, reload, rootError, rootLoading, treeLoading } from "./tree.svelte";
-
-  export interface Selection {
-    subId: string;
-    nsId: string;
-    kind: "queue" | "subscription";
-    topic: string;
-    name: string;
-  }
+  import { tick } from "svelte";
+  import {
+    tree, toggle, loadNode, reload, rootError, rootLoading, treeLoading, reveal, PATH_SEP,
+    type Selection,
+  } from "./tree.svelte";
 
   interface Props {
     onselect: (sel: Selection) => void;
@@ -28,8 +24,14 @@
 
   let filter = $state("");
   let reloading = $state(false);
-  let needle = $derived(filter.trim().toLowerCase());
-  const hit = (name: string) => !needle || name.toLowerCase().includes(needle);
+  let terms = $derived(filter.trim().toLowerCase().split(/\s+/).filter(Boolean));
+  let needle = $derived(terms.length > 0);
+  // Matched against the full path, so a node's descendants (whose paths contain
+  // its name) match whenever it does and stay visible under it.
+  const hit = (...path: string[]) => {
+    const p = path.join(PATH_SEP).toLowerCase();
+    return terms.every((t) => p.includes(t));
+  };
 
   function status(id: string, depth: number): Row[] {
     if (tree.loading[id]) {
@@ -41,13 +43,13 @@
     return [];
   }
 
-  // A node is kept when it matches or any loaded descendant does; a kept
+  // A node is kept when its path matches or any loaded descendant does; a kept
   // ancestor of a match opens itself while filtering.
-  function node(id: string, base: Row, kids: Row[] | undefined): Row[] {
+  function node(id: string, base: Row, kids: Row[] | undefined, ...path: string[]): Row[] {
     const kept = kids ?? [];
-    const keep = hit(base.label) || (needle !== "" && kept.length > 0);
+    const keep = hit(...path) || (needle && kept.length > 0);
     if (!keep) return [];
-    const open = !!tree.expanded[id] || (needle !== "" && kept.length > 0);
+    const open = !!tree.expanded[id] || (needle && kept.length > 0);
     return [{ ...base, open }, ...(open ? [...status(id, base.depth + 1), ...kept] : [])];
   }
 
@@ -64,7 +66,7 @@
           subId: s.id, nsId: ns.id, kind, topic, name,
         });
         for (const q of ent?.queues ?? []) {
-          if (!hit(q.name)) continue;
+          if (!hit(s.name, ns.name, q.name)) continue;
           entRows.push({
             id: `q|${ns.id}|${q.name}`, depth: 3, type: "queue", label: q.name,
             expandable: false, open: false, sel: mk("queue", "", q.name),
@@ -74,17 +76,17 @@
           const tid = `t|${ns.id}|${t.name}`;
           const subs: Row[] = [];
           for (const u of tree.topicSubs[`${ns.id}|${t.name}`] ?? []) {
-            if (!hit(u.name)) continue;
+            if (!hit(s.name, ns.name, t.name, u.name)) continue;
             subs.push({
               id: `u|${ns.id}|${t.name}|${u.name}`, depth: 4, type: "subscription", label: u.name,
               expandable: false, open: false, sel: mk("subscription", t.name, u.name),
             });
           }
-          entRows.push(...node(tid, { id: tid, depth: 3, type: "topic", label: t.name, expandable: true, open: false }, subs));
+          entRows.push(...node(tid, { id: tid, depth: 3, type: "topic", label: t.name, expandable: true, open: false }, subs, s.name, ns.name, t.name));
         }
-        nsRows.push(...node(nid, { id: nid, depth: 2, type: "ns", label: ns.name, expandable: true, open: false }, entRows));
+        nsRows.push(...node(nid, { id: nid, depth: 2, type: "ns", label: ns.name, expandable: true, open: false }, entRows, s.name, ns.name));
       }
-      out.push(...node(sid, { id: sid, depth: 0, type: "sub", label: s.name, expandable: true, open: false }, nsRows));
+      out.push(...node(sid, { id: sid, depth: 0, type: "sub", label: s.name, expandable: true, open: false }, nsRows, s.name));
     }
     return out;
   }
@@ -105,6 +107,20 @@
     }
   }
 
+  let tree_el: HTMLDivElement | undefined = $state();
+
+  $effect(() => {
+    const id = reveal.rowId;
+    if (!id) return;
+    reveal.rowId = "";
+    filter = "";
+    tick().then(() => {
+      for (const el of tree_el?.querySelectorAll<HTMLElement>("[data-id]") ?? []) {
+        if (el.dataset.id === id) el.scrollIntoView({ block: "center" });
+      }
+    });
+  });
+
   const kindTag: Record<string, string> = { queue: "Q", topic: "T", subscription: "S" };
   let selectedId = $derived(
     app.selected && app.ctx
@@ -117,7 +133,7 @@
 
 <div class="sidebar">
   <div class="sidebar-head">
-    <input class="search" placeholder="Filter…" bind:value={filter} />
+    <input class="search" placeholder="Filter… (Ctrl+P to jump)" bind:value={filter} />
     <button
       class="ghost tiny"
       onclick={doReload}
@@ -132,7 +148,7 @@
     </div>
   {/if}
 
-  <div class="tree">
+  <div class="tree" bind:this={tree_el}>
     {#if rootLoading() && !tree.subs}
       <div class="tree-note"><span class="spinner"></span> Loading subscriptions…</div>
     {:else if rootError()}
@@ -159,6 +175,7 @@
       {:else}
         <div
           class="node"
+          data-id={r.id}
           class:selected={r.id === selectedId}
           style="padding-left:{10 + r.depth * 14}px"
           role="button"

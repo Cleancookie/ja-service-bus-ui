@@ -143,3 +143,63 @@ export function targetOptions(nsId: string): { value: string; label: string }[] 
     ...(e?.queues ?? []).map((q) => ({ value: q.name, label: `${q.name} (queue)` })),
   ];
 }
+
+export interface Selection {
+  subId: string;
+  nsId: string;
+  kind: "queue" | "subscription";
+  topic: string;
+  name: string;
+}
+
+/** A selectable queue or topic subscription. `path` is the one display string
+    used by the palette, breadcrumb, titlebar and sidebar filter. */
+export interface Entry {
+  parts: string[];
+  path: string;
+  sel: Selection;
+  /** Sidebar row id, for scrolling into view. */
+  rowId: string;
+  /** Ancestor node ids to open so the row is visible. */
+  expand: string[];
+}
+
+export const PATH_SEP = " / ";
+
+/** entries lists every loaded queue and topic subscription. */
+export function entries(): Entry[] {
+  const out: Entry[] = [];
+  for (const s of tree.subs ?? []) {
+    for (const ns of tree.namespaces[s.id] ?? []) {
+      const nsOpen = [`s|${s.id}`, `n|${ns.id}`];
+      const add = (kind: Selection["kind"], topic: string, name: string, rowId: string, expand: string[]) => {
+        const parts = [s.name, ns.name, ...(topic ? [topic] : []), name];
+        out.push({
+          parts,
+          path: parts.join(PATH_SEP),
+          sel: { subId: s.id, nsId: ns.id, kind, topic, name },
+          rowId,
+          expand,
+        });
+      };
+      const ent = tree.entities[ns.id];
+      for (const q of ent?.queues ?? []) add("queue", "", q.name, `q|${ns.id}|${q.name}`, nsOpen);
+      for (const t of ent?.topics ?? []) {
+        for (const u of tree.topicSubs[`${ns.id}|${t.name}`] ?? []) {
+          add("subscription", t.name, u.name, `u|${ns.id}|${t.name}|${u.name}`, [...nsOpen, `t|${ns.id}|${t.name}`]);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** Row the sidebar should scroll to; the sidebar clears it once done. */
+export const reveal = $state({ rowId: "" });
+
+/** revealEntry opens an entry's ancestors and asks the sidebar to scroll to it. */
+export function revealEntry(e: Entry): void {
+  for (const id of e.expand) tree.expanded[id] = true;
+  saveExpanded();
+  reveal.rowId = e.rowId;
+}

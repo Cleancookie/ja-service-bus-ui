@@ -1076,7 +1076,7 @@ table.props td.v.empty {
   color: var(--dim);
 }
 
-.node .kind {
+.kind {
   font-family: var(--mono);
   font-size: 9px;
   font-weight: 700;
@@ -1090,17 +1090,17 @@ table.props td.v.empty {
   flex: 0 0 14px;
 }
 
-.node .kind.queue {
+.kind.queue {
   background: #2f81f733;
   color: #79c0ff;
 }
 
-.node .kind.topic {
+.kind.topic {
   background: #a371f733;
   color: #d2a8ff;
 }
 
-.node .kind.subscription {
+.kind.subscription {
   background: #3fb95033;
   color: #7ee787;
 }
@@ -1136,7 +1136,13 @@ table.props td.v.empty {
   font-family: var(--mono);
 }
 
-.countbar .dlc strong {
+.seg button strong {
+  color: var(--text);
+  font-family: var(--mono);
+  margin-left: 4px;
+}
+
+.seg button strong.warn {
   color: var(--amber);
 }
 
@@ -1158,4 +1164,86 @@ table.props td.v.empty {
 .seg button.on {
   background: var(--bg-active);
   color: var(--text);
+}
+
+/* --- go to palette ------------------------------------------------------ */
+
+.goto-scrim {
+  position: fixed;
+  inset: 0;
+  background: #010409cc;
+  z-index: 110;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+
+.goto {
+  width: min(720px, 92vw);
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 16px 48px #000a;
+}
+
+.goto-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.goto-head input {
+  flex: 1;
+  min-width: 0;
+}
+
+.goto-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.goto-list {
+  max-height: 52vh;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.goto-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+}
+
+.goto-row.on {
+  background: var(--bg-active);
+}
+
+.goto-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.goto-path .hit {
+  color: var(--accent-hover);
+  font-weight: 700;
+}
+
+.goto-empty {
+  padding: 18px;
+  text-align: center;
+  color: var(--dim);
 }
