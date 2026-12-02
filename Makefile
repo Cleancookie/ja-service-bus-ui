@@ -76,6 +76,7 @@ check: $(NODE_MODS)
 	gofmt -w $(GO_SRC)
 	go vet ./...
 	cd $(FRONTEND) && npm run check
+	cd $(FRONTEND) && npm test
 	go test ./...
 	@echo "all checks passed"
 

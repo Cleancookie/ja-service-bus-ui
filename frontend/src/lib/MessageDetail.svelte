@@ -7,6 +7,8 @@
     relative,
     stringifyValue,
   } from "./format";
+  import { parseJson } from "./json";
+  import JsonView from "./JsonView.svelte";
 
   type Tab = "body" | "properties" | "system" | "raw";
   let tab = $state<Tab>("body");
@@ -65,6 +67,13 @@
   });
 
   let rawJson = $derived(m ? JSON.stringify(m, null, 2) : "");
+
+  // JSON bodies and the raw message render as a tree. parseJson refuses
+  // documents over JSON_VIEW_MAX_CHARS and anything invalid; those fall back
+  // to plain text, with the reason shown.
+  let bodyParse = $derived(m?.bodyKind === "json" ? parseJson(m.body) : null);
+  let rawParse = $derived(rawJson ? parseJson(rawJson) : null);
+  let asText = $state(false);
 
   async function copy(text: string, what: string) {
     try {
@@ -128,6 +137,11 @@
         Raw
       </div>
       <span style="flex:1"></span>
+      {#if (tab === "body" && bodyParse?.ok) || (tab === "raw" && rawParse?.ok)}
+        <button class="ghost tiny" style="margin:4px 0" onclick={() => (asText = !asText)}>
+          {asText ? "Tree" : "Text"}
+        </button>
+      {/if}
       <button
         class="ghost tiny"
         style="margin:4px 6px"
@@ -153,7 +167,12 @@
           <div class="empty" style="padding:20px">
             <div>Empty body</div>
           </div>
+        {:else if bodyParse?.ok && !asText}
+          <JsonView value={bodyParse.value} />
         {:else}
+          {#if bodyParse && !bodyParse.ok}
+            <div class="callout warn">Shown as text: {bodyParse.reason}.</div>
+          {/if}
           <pre class="payload">{m.body}</pre>
         {/if}
       {:else if tab === "properties"}
@@ -198,7 +217,12 @@
             {/each}
           </tbody>
         </table>
+      {:else if rawParse?.ok && !asText}
+        <JsonView value={rawParse.value} />
       {:else}
+        {#if rawParse && !rawParse.ok}
+          <div class="callout warn">Shown as text: {rawParse.reason}.</div>
+        {/if}
         <pre class="payload">{rawJson}</pre>
       {/if}
     </div>

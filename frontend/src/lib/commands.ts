@@ -29,7 +29,7 @@ export const COMMANDS: CommandDef[] = [
   { id: "messages:toggle-dlq", title: "Toggle Active / Dead-letter", shortcut: "Ctrl+Shift+D", keywords: "dlq queue", when: hasLiveSelection },
   { id: "tree:reload", title: "Reload tree", shortcut: "Ctrl+Shift+R", keywords: "sidebar cache refresh", when: signedIn },
   { id: "pane:left", title: "Toggle sidebar", shortcut: "Ctrl+B / Ctrl+←", keywords: "left pane panel show hide tree", when: signedIn },
-  { id: "pane:right", title: "Toggle message detail", shortcut: "Ctrl+→", keywords: "right pane panel show hide body properties", when: hasSelection },
+  { id: "pane:right", title: "Toggle message detail", shortcut: "Ctrl+→ / Ctrl+Space", keywords: "right pane panel show hide body properties", when: hasSelection },
   { id: "sidebar:filter", title: "Focus sidebar filter", shortcut: "Ctrl+L", keywords: "search find", when: signedIn },
   { id: "azure:open", title: "Open in Azure portal", keywords: "portal browser link resource blade", when: () => !!currentTarget() },
   { id: "message:send", title: "Send message", shortcut: "Ctrl+Shift+M", keywords: "publish new", when: hasLiveSelection },

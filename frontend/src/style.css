@@ -1630,3 +1630,62 @@ table.props td.v.empty {
 .detail-pane:focus-visible {
   outline: none;
 }
+
+/* --- JSON tree (JsonView.svelte, ported from ja-db) ----------------------- */
+
+.json-tree {
+  position: relative;
+  padding: 12px;
+  font-family: var(--mono);
+  line-height: 1.55;
+  outline: none;
+  user-select: text;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+}
+.json-tree:focus-visible {
+  border-color: var(--accent);
+}
+.json-row {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 4px;
+  border-radius: var(--radius-lg);
+}
+/* One rule per level down the left edge keeps deep nesting readable. */
+.json-guide {
+  flex: none;
+  align-self: stretch;
+  width: 12px;
+  border-right: 1px solid var(--border);
+}
+.json-twisty {
+  flex: none;
+  width: 12px;
+  color: var(--dim);
+}
+.json-key {
+  flex: none;
+  color: var(--accent);
+}
+.json-val {
+  min-width: 0;
+}
+.json-faint {
+  color: var(--dim);
+}
+.json-null {
+  color: var(--dim);
+  font-style: italic;
+}
+.json-str {
+  color: var(--green);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.json-num {
+  color: var(--amber);
+}

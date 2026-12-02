@@ -1,5 +1,7 @@
 <script lang="ts">
   import { app } from "./state.svelte";
+  import { settings } from "./settings.svelte";
+  import { runCommand } from "./commands";
   import { bytes, preview, shortTime } from "./format";
   import type { Message } from "./types";
   import { highlight } from "./highlight";
@@ -53,8 +55,11 @@
 
   let history = $derived(app.selected?.kind === "history");
 
+  // An explicit click reveals a hidden detail pane, through the same command
+  // Ctrl+→ runs so focus handling stays in one place.
   function select(m: Message) {
     app.detail = m;
+    if (settings.detailHidden) runCommand("pane:right");
   }
 
   // Delivery count matters: a message near the entity's max delivery count is
