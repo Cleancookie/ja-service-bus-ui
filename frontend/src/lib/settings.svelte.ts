@@ -12,7 +12,18 @@ export interface Settings {
   animationScale: number | null;
   /** Command id to chords; absent keeps defaults, [] means unbound. */
   hotkeys: Record<string, string[]>;
+  sidebarWidthPx: number;
+  detailWidthPx: number;
+  sidebarHidden: boolean;
+  detailHidden: boolean;
 }
+
+/** Dragged pane widths in px. Mirrored in internal/config/settings.go clamp(). */
+export const PANE_LIMITS = {
+  sidebarWidthPx: { min: 180, max: 560, default: 300 },
+  detailWidthPx: { min: 320, max: 1200, default: 520 },
+} as const;
+export type PaneWidthField = keyof typeof PANE_LIMITS;
 
 export const FONT_DEFAULT = 16;
 export const FONT_MIN = 10;
@@ -27,6 +38,10 @@ const defaults = (): Settings => ({
   fontSizePx: FONT_DEFAULT,
   animationScale: null,
   hotkeys: {},
+  sidebarWidthPx: PANE_LIMITS.sidebarWidthPx.default,
+  detailWidthPx: PANE_LIMITS.detailWidthPx.default,
+  sidebarHidden: false,
+  detailHidden: false,
 });
 
 function sane(raw: Partial<Settings> | null | undefined): Settings {
@@ -37,6 +52,11 @@ function sane(raw: Partial<Settings> | null | undefined): Settings {
   s.fontSizePx = Math.round(s.fontSizePx);
   if (s.animationScale != null && !(s.animationScale >= 0 && s.animationScale <= 4)) s.animationScale = null;
   s.hotkeys = s.hotkeys && typeof s.hotkeys === "object" ? s.hotkeys : {};
+  for (const [field, l] of Object.entries(PANE_LIMITS) as [PaneWidthField, (typeof PANE_LIMITS)[PaneWidthField]][]) {
+    if (!(s[field] >= l.min && s[field] <= l.max)) s[field] = l.default;
+  }
+  s.sidebarHidden = !!s.sidebarHidden;
+  s.detailHidden = !!s.detailHidden;
   return s;
 }
 

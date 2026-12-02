@@ -2,6 +2,7 @@
   import { app, toast } from "./state.svelte";
   import { ClipboardSetText } from "../../wailsjs/runtime/runtime";
   import { tick } from "svelte";
+  import { highlight } from "./highlight";
   import {
     tree, toggle, loadNode, reload, rootError, rootLoading, treeLoading, reveal, PATH_SEP,
     type Selection,
@@ -169,7 +170,7 @@
     </div>
   {/if}
 
-  <div class="tree" bind:this={tree_el}>
+  <div class="tree" bind:this={tree_el} use:highlight>
     {#if rootLoading() && !tree.subs}
       <div class="tree-note"><span class="spinner"></span> Loading subscriptions…</div>
     {:else if rootError()}
@@ -197,6 +198,8 @@
         <div
           class="node"
           data-id={r.id}
+          data-item
+          data-highlight={r.id === selectedId || undefined}
           class:selected={r.id === selectedId}
           style="padding-left:{10 + r.depth * 14}px"
           role="button"

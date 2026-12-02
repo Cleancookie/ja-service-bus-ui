@@ -2,6 +2,7 @@
   import { app } from "./state.svelte";
   import { bytes, preview, shortTime } from "./format";
   import type { Message } from "./types";
+  import { highlight } from "./highlight";
 
   interface Props {
     maxDeliveryCount: number;
@@ -62,7 +63,7 @@
   }
 </script>
 
-<div class="table-scroll">
+<div class="table-scroll" use:highlight>
   <table class="messages">
     <thead>
       <tr>
@@ -86,6 +87,8 @@
     <tbody>
       {#each visible as m (m.sequenceNumber)}
         <tr
+          data-item
+          data-highlight={app.detail?.sequenceNumber === m.sequenceNumber || undefined}
           class:current={app.detail?.sequenceNumber === m.sequenceNumber}
           class:locked={app.heldSeqs.has(m.sequenceNumber)}
           onclick={() => select(m)}

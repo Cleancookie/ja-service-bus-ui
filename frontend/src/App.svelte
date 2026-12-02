@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { EventsOn } from "../wailsjs/runtime/runtime";
   import * as api from "./lib/api";
   import { app, resetMessages, toast, withBusy } from "./lib/state.svelte";
@@ -14,7 +15,8 @@
   import SendDialog from "./lib/SendDialog.svelte";
   import SettingsDialog from "./lib/SettingsDialog.svelte";
   import { dispatchKey, registerHandlers, runCommand } from "./lib/commands";
-  import { loadSettings, zoomBy, zoomReset } from "./lib/settings.svelte";
+  import { loadSettings, settings, updateSettings, zoomBy, zoomReset } from "./lib/settings.svelte";
+  import Pane from "./lib/Pane.svelte";
   import GoTo from "./lib/GoTo.svelte";
   import Sidebar from "./lib/Sidebar.svelte";
   import SignIn from "./lib/SignIn.svelte";
@@ -70,6 +72,23 @@
     dispatchKey(e, palette !== null || dialog.kind !== "none");
   }
 
+  // Focus follows a pane: into one that opens, back to the main area from one
+  // that closes, so the keyboard is never left on a hidden control.
+  async function setPane(side: "left" | "right", open: boolean) {
+    const field = side === "left" ? "sidebarHidden" : "detailHidden";
+    const root = document.querySelector<HTMLElement>(`[data-pane="${side}"]`);
+    const hadFocus = !!root?.contains(document.activeElement);
+    updateSettings({ [field]: !open });
+    console.info("pane toggled", side, open ? "shown" : "hidden");
+    await tick();
+    if (!open) {
+      if (hadFocus) document.querySelector<HTMLElement>(".main")?.focus();
+      return;
+    }
+    const home = side === "left" ? ".sidebar .search" : ".detail-pane";
+    root?.querySelector<HTMLElement>(home)?.focus();
+  }
+
   function togglePalette(mode: "go" | "run") {
     palette = palette === mode ? null : mode;
   }
@@ -85,7 +104,10 @@
       "messages:refresh": refresh,
       "messages:toggle-dlq": () => app.selected && setDeadLetter(!app.selected.deadLetter),
       "tree:reload": () => void reload(),
-      "sidebar:filter": () => {
+      "pane:left": () => void setPane("left", settings.sidebarHidden),
+      "pane:right": () => void setPane("right", settings.detailHidden),
+      "sidebar:filter": async () => {
+        if (settings.sidebarHidden) await setPane("left", true);
         const el = document.querySelector<HTMLInputElement>(".sidebar .search");
         el?.focus();
         el?.select();
@@ -427,9 +449,11 @@
   <SignIn onsignedin={restore} />
 {:else}
   <div class="workspace">
-    <Sidebar onselect={selectEntity} />
+    <Pane side="left" field="sidebarWidthPx" hidden={settings.sidebarHidden} label="Resize the sidebar">
+      <Sidebar onselect={selectEntity} />
+    </Pane>
 
-    <div class="main">
+    <div class="main" tabindex="-1">
       {#if !app.selected}
         <div class="empty">
           <div class="big">◧</div>
@@ -554,7 +578,9 @@
           <div class="list-pane">
             <MessageList {maxDeliveryCount} onloadmore={() => loadPage(false)} />
           </div>
-          <MessageDetail />
+          <Pane side="right" field="detailWidthPx" hidden={settings.detailHidden} label="Resize the message detail">
+            <MessageDetail />
+          </Pane>
         </div>
       {/if}
     </div>

@@ -338,8 +338,7 @@ hr {
 }
 
 .sidebar {
-  width: 300px;
-  flex: 0 0 300px;
+  height: 100%;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -378,6 +377,7 @@ hr {
 }
 
 .node {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -388,13 +388,6 @@ hr {
   min-height: 28px;
 }
 
-.node:hover {
-  background: var(--bg-hover);
-}
-
-.node.selected {
-  background: var(--bg-active);
-}
 
 .node .caret {
   width: 12px;
@@ -520,6 +513,7 @@ hr {
 }
 
 table.messages {
+  position: relative;
   width: 100%;
   border-collapse: collapse;
 }
@@ -539,8 +533,9 @@ table.messages thead th {
   white-space: nowrap;
 }
 
+/* Translucent so the highlight pill underneath shows through. */
 table.messages tbody tr:nth-child(even) {
-  background: var(--color-row-alt);
+  background: color-mix(in srgb, var(--color-row-alt) 70%, transparent);
 }
 
 table.messages tbody tr {
@@ -549,14 +544,6 @@ table.messages tbody tr {
   border-bottom: 1px solid var(--border-soft);
 }
 
-table.messages tbody tr:hover {
-  background: var(--bg-hover);
-}
-
-table.messages tbody tr.current,
-table.messages tbody tr.current:nth-child(even) {
-  background: var(--bg-active);
-}
 
 table.messages tbody tr.locked td:first-child {
   box-shadow: inset 2px 0 0 var(--purple);
@@ -636,8 +623,7 @@ th.check {
 /* --- detail pane -------------------------------------------------------- */
 
 .detail-pane {
-  width: 46%;
-  min-width: 380px;
+  height: 100%;
   border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -1477,4 +1463,115 @@ table.props td.v.empty {
   font-weight: 700;
   z-index: 300;
   pointer-events: none;
+}
+
+/* --- sliding, resizable panes (Pane.svelte, Resizer.svelte) -------------- */
+
+.pane-slot {
+  --drawer: calc(260ms * var(--motion)) var(--ease-snap);
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 0;
+  overflow: hidden;
+  transition: width var(--drawer), margin var(--drawer), visibility var(--drawer);
+}
+
+/* The workspace's gap would linger beside a shut sidebar. */
+.pane-slot.left.closed {
+  margin-right: -8px;
+}
+
+.pane-slot.closed {
+  visibility: hidden;
+}
+
+.pane-inner {
+  height: 100%;
+  transition: transform var(--drawer);
+}
+
+.pane-slot.right .pane-inner {
+  margin-left: auto;
+}
+
+.pane-slot.left.closed .pane-inner {
+  transform: translateX(-100%);
+}
+
+.pane-slot.right.closed .pane-inner {
+  transform: translateX(100%);
+}
+
+.pane-slot.dragging,
+.pane-slot.dragging .pane-inner {
+  transition: none;
+}
+
+.resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 10;
+  width: 6px;
+  cursor: col-resize;
+  border-radius: 999px;
+  transition: background-color calc(150ms * var(--motion)) var(--ease-snap);
+}
+
+.resizer.left {
+  left: 0;
+}
+
+.resizer.right {
+  right: 0;
+}
+
+.resizer:hover,
+.resizer:focus-visible,
+.resizer.dragging {
+  background: var(--accent);
+  outline: none;
+}
+
+/* --- gliding highlight (highlight.ts) ----------------------------------- */
+
+/* The first placement is instant; -moves is added a frame later so a list
+   that mounts does not fly its pill in from the corner. */
+.highlight-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--radius-lg);
+  transition: opacity calc(160ms * var(--motion)) var(--ease-snap);
+}
+
+.highlight-pill-moves {
+  --glide: calc(300ms * var(--motion)) var(--ease-spring);
+  transition:
+    transform var(--glide),
+    width var(--glide),
+    height var(--glide),
+    opacity calc(160ms * var(--motion)) var(--ease-snap);
+}
+
+.highlight-select {
+  background: color-mix(in srgb, var(--color-accent-dim) 75%, transparent);
+  box-shadow: var(--shadow-xs);
+}
+
+.highlight-hover {
+  background: color-mix(in srgb, var(--color-accent-dim) 30%, transparent);
+}
+
+/* Table rows are square, and a held arrow key should not trail. */
+.table-scroll .highlight-pill {
+  border-radius: 0;
+}
+
+/* Focus lands on these only when a pane closes around it. */
+.main:focus-visible,
+.detail-pane:focus-visible {
+  outline: none;
 }

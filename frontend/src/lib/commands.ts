@@ -26,6 +26,8 @@ export const COMMANDS: CommandDef[] = [
   { id: "messages:refresh", title: "Refresh messages", shortcut: "F5", keywords: "peek reload", when: hasSelection },
   { id: "messages:toggle-dlq", title: "Toggle Active / Dead-letter", shortcut: "Ctrl+Shift+D", keywords: "dlq queue", when: hasSelection },
   { id: "tree:reload", title: "Reload tree", shortcut: "Ctrl+Shift+R", keywords: "sidebar cache refresh", when: signedIn },
+  { id: "pane:left", title: "Toggle sidebar", shortcut: "Ctrl+B / Ctrl+←", keywords: "left pane panel show hide tree", when: signedIn },
+  { id: "pane:right", title: "Toggle message detail", shortcut: "Ctrl+→", keywords: "right pane panel show hide body properties", when: hasSelection },
   { id: "sidebar:filter", title: "Focus sidebar filter", shortcut: "Ctrl+L", keywords: "search find", when: signedIn },
   { id: "message:send", title: "Send message", shortcut: "Ctrl+Shift+M", keywords: "publish new", when: hasSelection },
   { id: "zoom:in", title: "Zoom in", shortcut: "Ctrl+= / Ctrl+Plus / Ctrl+Shift+Plus", keywords: "font size bigger larger", overModals: true },
@@ -68,6 +70,8 @@ export function runCommand(id: string): void {
 export function dispatchKey(e: KeyboardEvent, blocked: boolean): boolean {
   const c = chord(e);
   if (!c) return false;
+  // Ctrl+← and friends move by word in a text field; leave them to it.
+  if (isTyping(e.target) && /(Arrow\w+|Home|End)$/.test(c)) return false;
   const def = COMMANDS.find((cmd) => bindingsOf(cmd).includes(c));
   if (!def || (blocked && !def.overModals)) return false;
   // Claimed even when disabled so the webview's own meaning (F5 reload,
@@ -75,4 +79,10 @@ export function dispatchKey(e: KeyboardEvent, blocked: boolean): boolean {
   e.preventDefault();
   runCommand(def.id);
   return true;
+}
+
+function isTyping(t: EventTarget | null): boolean {
+  if (!(t instanceof HTMLElement)) return false;
+  if (t.isContentEditable || t.tagName === "TEXTAREA") return true;
+  return t.tagName === "INPUT" && !["checkbox", "radio", "button"].includes((t as HTMLInputElement).type);
 }

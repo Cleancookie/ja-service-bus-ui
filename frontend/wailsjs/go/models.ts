@@ -117,6 +117,10 @@ export namespace config {
 	    fontSizePx: number;
 	    animationScale?: number;
 	    hotkeys: Record<string, Array<string>>;
+	    sidebarWidthPx: number;
+	    detailWidthPx: number;
+	    sidebarHidden: boolean;
+	    detailHidden: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -128,6 +132,10 @@ export namespace config {
 	        this.fontSizePx = source["fontSizePx"];
 	        this.animationScale = source["animationScale"];
 	        this.hotkeys = source["hotkeys"];
+	        this.sidebarWidthPx = source["sidebarWidthPx"];
+	        this.detailWidthPx = source["detailWidthPx"];
+	        this.sidebarHidden = source["sidebarHidden"];
+	        this.detailHidden = source["detailHidden"];
 	    }
 	}
 	export class Template {

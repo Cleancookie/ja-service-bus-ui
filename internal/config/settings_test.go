@@ -56,3 +56,18 @@ func TestSettingsRejectsBadAnimationAndCorruptFile(t *testing.T) {
 		t.Fatal("corrupt file should error")
 	}
 }
+
+func TestSettingsClampsPaneWidthsAndKeepsHidden(t *testing.T) {
+	s, _ := OpenSettings(t.TempDir())
+	got, err := s.Set(Settings{Theme: DefaultTheme, FontSizePx: DefaultFontPx,
+		SidebarWidthPx: 10, DetailWidthPx: MaxDetailPx + 1, SidebarHidden: true, DetailHidden: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.SidebarWidthPx != DefaultSidebarPx || got.DetailWidthPx != DefaultDetailPx {
+		t.Fatalf("widths not clamped: %+v", got)
+	}
+	if !got.SidebarHidden || !got.DetailHidden {
+		t.Fatalf("hidden flags lost: %+v", got)
+	}
+}

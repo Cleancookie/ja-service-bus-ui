@@ -24,6 +24,13 @@ const (
 	MaxAnimationK  = 4
 	maxHotkeyIDs   = 200
 	maxChordsPerID = 4
+
+	DefaultSidebarPx = 300
+	MinSidebarPx     = 180
+	MaxSidebarPx     = 560
+	DefaultDetailPx  = 520
+	MinDetailPx      = 320
+	MaxDetailPx      = 1200
 )
 
 // Settings are the user's preferences, shared in shape with ja-db.
@@ -38,10 +45,20 @@ type Settings struct {
 	// Hotkeys maps a command id to the chords replacing its defaults. An absent
 	// id keeps its defaults; an empty list means no hotkey.
 	Hotkeys map[string][]string `json:"hotkeys"`
+	// SidebarWidthPx and DetailWidthPx are dragged, not set in the dialog. In
+	// pixels, not rem, so a zoom does not move an edge the user placed.
+	SidebarWidthPx int `json:"sidebarWidthPx"`
+	DetailWidthPx  int `json:"detailWidthPx"`
+	// SidebarHidden (Ctrl+B) and DetailHidden (Ctrl+→) slide those panes away.
+	SidebarHidden bool `json:"sidebarHidden"`
+	DetailHidden  bool `json:"detailHidden"`
 }
 
 func DefaultSettings() Settings {
-	return Settings{Theme: DefaultTheme, FontSizePx: DefaultFontPx, Hotkeys: map[string][]string{}}
+	return Settings{
+		Theme: DefaultTheme, FontSizePx: DefaultFontPx, Hotkeys: map[string][]string{},
+		SidebarWidthPx: DefaultSidebarPx, DetailWidthPx: DefaultDetailPx,
+	}
 }
 
 // clamp keeps hand-edited or stale files from producing an unusable UI.
@@ -52,6 +69,12 @@ func (s Settings) clamp() Settings {
 	}
 	if s.FontSizePx < MinFontPx || s.FontSizePx > MaxFontPx {
 		s.FontSizePx = d.FontSizePx
+	}
+	if s.SidebarWidthPx < MinSidebarPx || s.SidebarWidthPx > MaxSidebarPx {
+		s.SidebarWidthPx = d.SidebarWidthPx
+	}
+	if s.DetailWidthPx < MinDetailPx || s.DetailWidthPx > MaxDetailPx {
+		s.DetailWidthPx = d.DetailWidthPx
 	}
 	if a := s.AnimationScale; a != nil && !(*a >= 0 && *a <= MaxAnimationK) {
 		s.AnimationScale = nil
@@ -125,6 +148,8 @@ func (s *SettingsStore) Set(v Settings) (Settings, error) {
 	}
 	s.value = v
 	slog.Info("settings saved", "theme", v.Theme, "fontSizePx", v.FontSizePx,
-		"animationScale", v.AnimationScale, "rebound", len(v.Hotkeys))
+		"animationScale", v.AnimationScale, "rebound", len(v.Hotkeys),
+		"sidebarWidthPx", v.SidebarWidthPx, "detailWidthPx", v.DetailWidthPx,
+		"sidebarHidden", v.SidebarHidden, "detailHidden", v.DetailHidden)
 	return v, nil
 }

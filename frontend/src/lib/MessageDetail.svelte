@@ -76,7 +76,7 @@
   }
 </script>
 
-<div class="detail-pane">
+<div class="detail-pane" tabindex="-1">
   {#if !m}
     <div class="empty">
       <div class="big">☰</div>
