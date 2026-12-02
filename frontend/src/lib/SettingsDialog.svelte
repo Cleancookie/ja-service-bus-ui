@@ -132,6 +132,21 @@
         </select>
       </div>
     </div>
+
+    <div class="set-row">
+      <div class="set-name">
+        Audit history endpoint
+        <div class="set-hint">Cosmos account behind each topic's History node. Empty hides it. Reload the tree to apply.</div>
+      </div>
+      <div class="set-ctl">
+        <input
+          type="text"
+          value={settings.auditCosmosEndpoint}
+          onchange={(e) => updateSettings({ auditCosmosEndpoint: e.currentTarget.value.trim() })}
+          aria-label="Audit Cosmos endpoint"
+        />
+      </div>
+    </div>
   </section>
 
   <section class="set-sec">

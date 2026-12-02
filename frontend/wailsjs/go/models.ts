@@ -1,3 +1,42 @@
+export namespace audit {
+	
+	export class Page {
+	    messages: sb.Message[];
+	    cursor: string;
+	    exhausted: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Page(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.messages = this.convertValues(source["messages"], sb.Message);
+	        this.cursor = source["cursor"];
+	        this.exhausted = source["exhausted"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace azure {
 	
 	export class AuthInfo {
@@ -153,6 +192,7 @@ export namespace config {
 	    detailWidthPx: number;
 	    sidebarHidden: boolean;
 	    detailHidden: boolean;
+	    auditCosmosEndpoint: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -168,6 +208,7 @@ export namespace config {
 	        this.detailWidthPx = source["detailWidthPx"];
 	        this.sidebarHidden = source["sidebarHidden"];
 	        this.detailHidden = source["detailHidden"];
+	        this.auditCosmosEndpoint = source["auditCosmosEndpoint"];
 	    }
 	}
 	export class Template {
@@ -296,6 +337,7 @@ export namespace sb {
 	    bodySize: number;
 	    locked: boolean;
 	    lockToken: string;
+	    auditId?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Message(source);
@@ -330,6 +372,7 @@ export namespace sb {
 	        this.bodySize = source["bodySize"];
 	        this.locked = source["locked"];
 	        this.lockToken = source["lockToken"];
+	        this.auditId = source["auditId"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -3,6 +3,7 @@
 //   s|<subscriptionId>   n|<namespaceId>   t|<namespaceId>|<topic>
 
 import * as api from "./api";
+import { toast } from "./state.svelte";
 import type { AzSubscription, Entities, EntityNode, NamespaceInfo } from "./types";
 
 const STORE_KEY = "ja-service-bus-ui.expanded";
@@ -30,6 +31,8 @@ export const tree = $state({
   namespaces: {} as Record<string, NamespaceInfo[]>,
   entities: {} as Record<string, Entities>,
   topicSubs: {} as Record<string, EntityNode[]>,
+  /** Namespace short names that have an audit database (one listing per session). */
+  audited: {} as Record<string, true>,
   loading: {} as Record<string, boolean>,
   errors: {} as Record<string, string>,
   expanded: loadExpanded(),
@@ -111,8 +114,17 @@ function children(id: string): string[] {
 export async function restore(): Promise<void> {
   tree.progress = { done: 0, total: 0 };
   const start = performance.now();
-  await load(ROOT);
+  await Promise.all([load(ROOT), loadAudited()]);
   console.info(`tree loaded: ${tree.progress.done} lists in ${Math.round(performance.now() - start)}ms`);
+}
+
+async function loadAudited(): Promise<void> {
+  try {
+    tree.audited = Object.fromEntries((await api.auditDatabases()).map((db) => [db, true as const]));
+  } catch (err) {
+    console.warn("audit database listing failed", err);
+    toast("warn", "Audit history unavailable", api.errorText(err));
+  }
 }
 
 export const treeLoading = () => tree.progress.done < tree.progress.total;
@@ -122,6 +134,7 @@ export async function reload(): Promise<void> {
   tree.namespaces = {};
   tree.entities = {};
   tree.topicSubs = {};
+  tree.audited = {};
   await restore();
 }
 
@@ -147,7 +160,7 @@ export function targetOptions(nsId: string): { value: string; label: string }[] 
 export interface Selection {
   subId: string;
   nsId: string;
-  kind: "queue" | "subscription";
+  kind: "queue" | "subscription" | "history";
   topic: string;
   name: string;
 }
@@ -165,6 +178,9 @@ export interface Entry {
 }
 
 export const PATH_SEP = " / ";
+
+/** Label of a topic's audit-history leaf. */
+export const HISTORY = "History";
 
 /** entries lists every loaded queue and topic subscription. */
 export function entries(): Entry[] {
@@ -187,6 +203,9 @@ export function entries(): Entry[] {
       for (const t of ent?.topics ?? []) {
         for (const u of tree.topicSubs[`${ns.id}|${t.name}`] ?? []) {
           add("subscription", t.name, u.name, `u|${ns.id}|${t.name}|${u.name}`, [...nsOpen, `t|${ns.id}|${t.name}`]);
+        }
+        if (tree.audited[ns.name]) {
+          add("history", t.name, HISTORY, `h|${ns.id}|${t.name}`, [...nsOpen, `t|${ns.id}|${t.name}`]);
         }
       }
     }

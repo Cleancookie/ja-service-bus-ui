@@ -51,6 +51,8 @@
     app.selectedSeqs = next;
   }
 
+  let history = $derived(app.selected?.kind === "history");
+
   function select(m: Message) {
     app.detail = m;
   }
@@ -68,12 +70,14 @@
     <thead>
       <tr>
         <th class="check">
-          <input
-            type="checkbox"
-            checked={allChecked}
-            onchange={toggleAll}
-            aria-label="Select all"
-          />
+          {#if !history}
+            <input
+              type="checkbox"
+              checked={allChecked}
+              onchange={toggleAll}
+              aria-label="Select all"
+            />
+          {/if}
         </th>
         <th>Seq</th>
         <th>Enqueued</th>
@@ -85,7 +89,7 @@
       </tr>
     </thead>
     <tbody>
-      {#each visible as m (m.sequenceNumber)}
+      {#each visible as m (m.auditId || m.sequenceNumber)}
         <tr
           data-item
           data-highlight={app.detail?.sequenceNumber === m.sequenceNumber || undefined}
@@ -94,12 +98,14 @@
           onclick={() => select(m)}
         >
           <td class="check">
-            <input
-              type="checkbox"
-              checked={app.selectedSeqs.has(m.sequenceNumber)}
-              onclick={(e) => toggleOne(m, e)}
-              aria-label="Select message"
-            />
+            {#if !history}
+              <input
+                type="checkbox"
+                checked={app.selectedSeqs.has(m.sequenceNumber)}
+                onclick={(e) => toggleOne(m, e)}
+                aria-label="Select message"
+              />
+            {/if}
           </td>
           <td class="seq">{m.sequenceNumber}</td>
           <td class="num">{shortTime(m.enqueuedTime)}</td>
@@ -134,7 +140,10 @@
     <div class="empty">
       {#if app.messagesLoading}
         <span class="spinner"></span>
-        <div>Peeking…</div>
+        <div>{history ? "Loading history…" : "Peeking…"}</div>
+      {:else if app.historyError}
+        <div class="big">⚠</div>
+        <div>{app.historyError}</div>
       {:else if !app.peeked}
         <div class="big">⟳</div>
         <div>Press Refresh to peek messages</div>
@@ -160,7 +169,7 @@
     <div
       style="padding:10px;text-align:center;color:var(--dim)"
     >
-      End of entity — {app.messages.length} loaded
+      {history ? "End of history" : "End of entity"} — {app.messages.length} loaded
     </div>
   {/if}
 </div>

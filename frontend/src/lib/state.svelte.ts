@@ -65,6 +65,11 @@ export const app = $state({
   exhausted: false,
   pageSize: 100,
 
+  /** History only: opaque cursor for the next page, and the last load error. */
+  historyCursor: "",
+  historyError: "",
+  /** Full documents read for the current history view, by audit id. */
+
   /** Sequence numbers ticked in the message list. */
   selectedSeqs: new Set<number>(),
   detail: null as Message | null,
@@ -104,6 +109,8 @@ export function dismissToast(id: number): void {
 export function resetMessages(): void {
   app.messages = [];
   app.cursor = 0;
+  app.historyCursor = "";
+  app.historyError = "";
   app.exhausted = false;
   app.selectedSeqs = new Set();
   app.heldSeqs = new Set();
@@ -132,6 +139,7 @@ export function currentTarget(): PropsTarget | null {
   if (app.infoOnly) return app.infoOnly.target;
   if (!app.selected || !app.ctx) return null;
   const { kind, topic, name } = app.selected;
+  if (kind === "history") return { nsId: app.ctx.nsId, kind: "topic", topic: "", name: topic };
   return { nsId: app.ctx.nsId, kind, topic, name };
 }
 

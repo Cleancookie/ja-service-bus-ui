@@ -6,6 +6,14 @@ export function ApplyUpdate() {
   return window['go']['main']['App']['ApplyUpdate']();
 }
 
+export function AuditDatabases() {
+  return window['go']['main']['App']['AuditDatabases']();
+}
+
+export function AuditList(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['AuditList'](arg1, arg2, arg3, arg4);
+}
+
 export function AuthStatus() {
   return window['go']['main']['App']['AuthStatus']();
 }

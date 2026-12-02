@@ -4,7 +4,7 @@
   import { tick } from "svelte";
   import { highlight } from "./highlight";
   import {
-    tree, toggle, loadNode, reload, rootError, rootLoading, treeLoading, reveal, PATH_SEP,
+    tree, toggle, loadNode, reload, rootError, rootLoading, treeLoading, reveal, HISTORY, PATH_SEP,
     type Selection,
   } from "./tree.svelte";
   import type { PropsTarget } from "./types";
@@ -18,7 +18,7 @@
   type Row = {
     id: string;
     depth: number;
-    type: "sub" | "ns" | "queue" | "topic" | "subscription" | "loading" | "error";
+    type: "sub" | "ns" | "queue" | "topic" | "subscription" | "history" | "loading" | "error";
     label: string;
     expandable: boolean;
     open: boolean;
@@ -68,7 +68,7 @@
         const nid = `n|${ns.id}`;
         const ent = tree.entities[ns.id];
         const entRows: Row[] = [];
-        const mk = (kind: "queue" | "subscription", topic: string, name: string): Selection => ({
+        const mk = (kind: Selection["kind"], topic: string, name: string): Selection => ({
           subId: s.id, nsId: ns.id, kind, topic, name,
         });
         for (const q of ent?.queues ?? []) {
@@ -88,6 +88,13 @@
               id: `u|${ns.id}|${t.name}|${u.name}`, depth: 4, type: "subscription", label: u.name,
               expandable: false, open: false, sel: mk("subscription", t.name, u.name),
               path: [s.name, ns.name, t.name, u.name], target: { nsId: ns.id, kind: "subscription", topic: t.name, name: u.name },
+            });
+          }
+          if (tree.audited[ns.name] && hit(s.name, ns.name, t.name, HISTORY)) {
+            subs.push({
+              id: `h|${ns.id}|${t.name}`, depth: 4, type: "history", label: HISTORY,
+              expandable: false, open: false, sel: mk("history", t.name, HISTORY),
+              path: [s.name, ns.name, t.name, HISTORY], target: { nsId: ns.id, kind: "topic", topic: "", name: t.name },
             });
           }
           entRows.push(...node(tid, { id: tid, depth: 3, type: "topic", label: t.name, expandable: true, open: false, target: { nsId: ns.id, kind: "topic", topic: "", name: t.name } }, subs, s.name, ns.name, t.name));
@@ -146,12 +153,14 @@
     }
   }
 
-  const kindTag: Record<string, string> = { queue: "Q", topic: "T", subscription: "S" };
+  const kindTag: Record<string, string> = { queue: "Q", topic: "T", subscription: "S", history: "🕘" };
   let selectedId = $derived(
     app.selected && app.ctx
       ? app.selected.kind === "queue"
         ? `q|${app.ctx.nsId}|${app.selected.name}`
-        : `u|${app.ctx.nsId}|${app.selected.topic}|${app.selected.name}`
+        : app.selected.kind === "history"
+          ? `h|${app.ctx.nsId}|${app.selected.topic}`
+          : `u|${app.ctx.nsId}|${app.selected.topic}|${app.selected.name}`
       : "",
   );
 </script>

@@ -18,19 +18,21 @@ export interface CommandDef {
 
 const signedIn = () => app.auth.signedIn;
 const hasSelection = () => app.auth.signedIn && !!app.selected;
+// History is read-only: nothing that touches a live entity applies to it.
+const hasLiveSelection = () => hasSelection() && app.selected?.kind !== "history";
 
 export const COMMANDS: CommandDef[] = [
   { id: "palette:go", title: "Go to…", shortcut: "Ctrl+P", keywords: "jump queue topic subscription navigate", overModals: true, when: signedIn },
   { id: "palette:run", title: "Run a command…", shortcut: "Ctrl+Shift+P", keywords: "palette actions", overModals: true },
   { id: "app:settings", title: "Settings", shortcut: "Ctrl+,", keywords: "preferences options theme font zoom animation hotkeys keyboard", overModals: true },
   { id: "messages:refresh", title: "Refresh messages", shortcut: "F5", keywords: "peek reload", when: hasSelection },
-  { id: "messages:toggle-dlq", title: "Toggle Active / Dead-letter", shortcut: "Ctrl+Shift+D", keywords: "dlq queue", when: hasSelection },
+  { id: "messages:toggle-dlq", title: "Toggle Active / Dead-letter", shortcut: "Ctrl+Shift+D", keywords: "dlq queue", when: hasLiveSelection },
   { id: "tree:reload", title: "Reload tree", shortcut: "Ctrl+Shift+R", keywords: "sidebar cache refresh", when: signedIn },
   { id: "pane:left", title: "Toggle sidebar", shortcut: "Ctrl+B / Ctrl+←", keywords: "left pane panel show hide tree", when: signedIn },
   { id: "pane:right", title: "Toggle message detail", shortcut: "Ctrl+→", keywords: "right pane panel show hide body properties", when: hasSelection },
   { id: "sidebar:filter", title: "Focus sidebar filter", shortcut: "Ctrl+L", keywords: "search find", when: signedIn },
   { id: "azure:open", title: "Open in Azure portal", keywords: "portal browser link resource blade", when: () => !!currentTarget() },
-  { id: "message:send", title: "Send message", shortcut: "Ctrl+Shift+M", keywords: "publish new", when: hasSelection },
+  { id: "message:send", title: "Send message", shortcut: "Ctrl+Shift+M", keywords: "publish new", when: hasLiveSelection },
   { id: "zoom:in", title: "Zoom in", shortcut: "Ctrl+= / Ctrl+Plus / Ctrl+Shift+Plus", keywords: "font size bigger larger", overModals: true },
   { id: "zoom:out", title: "Zoom out", shortcut: "Ctrl+- / Ctrl+Shift+_", keywords: "font size smaller", overModals: true },
   { id: "zoom:reset", title: "Reset zoom", shortcut: "Ctrl+0", keywords: "font size default", overModals: true },

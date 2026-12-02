@@ -56,6 +56,11 @@ func NewARM(cred azcore.TokenCredential, cache *Cache) *ARM {
 	return &ARM{cred: cred, cache: cache}
 }
 
+// Cached is cached for callers outside this package.
+func Cached[T any](c *Cache, kind, key string, load func() (T, error)) (T, error) {
+	return cached(c, kind, key, load)
+}
+
 // cached returns the cached value for key or loads and stores it.
 func cached[T any](c *Cache, kind, key string, load func() (T, error)) (T, error) {
 	start := time.Now()
@@ -83,6 +88,8 @@ func count(v any) int {
 	case []NamespaceInfo:
 		return len(x)
 	case []EntityNode:
+		return len(x)
+	case []string:
 		return len(x)
 	case *Entities:
 		return len(x.Queues) + len(x.Topics)

@@ -127,7 +127,7 @@
           onmouseenter={() => (selected = i)}
         >
           {#if item.kind === "entry"}
-            <span class="kind {item.entry.sel.kind}">{item.entry.sel.kind === "queue" ? "Q" : "S"}</span>
+            <span class="kind {item.entry.sel.kind}">{item.entry.sel.kind === "queue" ? "Q" : item.entry.sel.kind === "history" ? "🕘" : "S"}</span>
           {:else if item.kind === "command"}
             <span class="kind">⌘</span>
           {:else}

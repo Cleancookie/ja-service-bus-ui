@@ -87,6 +87,9 @@ type Message struct {
 	// meaning it can be settled. Peeked messages are never locked.
 	Locked    bool   `json:"locked"`
 	LockToken string `json:"lockToken"`
+
+	// AuditID is the Cosmos audit document id; empty for live messages.
+	AuditID string `json:"auditId,omitempty"`
 }
 
 // PeekPage is one window into an entity, plus the cursor needed to continue.

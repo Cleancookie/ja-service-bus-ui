@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"ja-service-bus-ui/internal/audit"
 	"ja-service-bus-ui/internal/azure"
 	"ja-service-bus-ui/internal/config"
 	"ja-service-bus-ui/internal/sb"
@@ -38,6 +39,7 @@ type App struct {
 	logPath   string
 	templates *config.TemplateStore
 	settings  *config.SettingsStore
+	audit     *audit.Client
 
 	// storeErr records a failure to open the template store. It is reported to
 	// the UI rather than fataled, because browsing works without templates.
@@ -91,6 +93,7 @@ func NewApp(dir, logPath string) (*App, error) {
 		settings, _ = config.OpenSettings(dir)
 	}
 	app.settings = settings
+	app.audit = audit.New(auth, func() string { return settings.Get().AuditCosmosEndpoint })
 	return app, nil
 }
 
@@ -212,6 +215,28 @@ func (a *App) ListTopicSubscriptions(namespaceID, topic string) ([]azure.EntityN
 func (a *App) ClearCache() error {
 	slog.Info("tree cache cleared")
 	return a.cache.Clear()
+}
+
+// AuditDatabases lists the audited namespaces (one Cosmos database each). It
+// is cached with the tree, so a reload is the only thing that re-queries it.
+func (a *App) AuditDatabases() ([]string, error) {
+	if !a.audit.Enabled() {
+		return []string{}, nil
+	}
+	ctx, cancel := context.WithTimeout(a.context(), 30*time.Second)
+	defer cancel()
+	key := "audit:" + a.settings.Get().AuditCosmosEndpoint
+	return azure.Cached(a.cache, "audit-databases", key, func() ([]string, error) {
+		return a.audit.Databases(ctx)
+	})
+}
+
+// AuditList reads one page of a topic's history from Cosmos. db is the
+// namespace's short name.
+func (a *App) AuditList(db, topic, cursor string, pageSize int) (*audit.Page, error) {
+	ctx, cancel := context.WithTimeout(a.context(), 30*time.Second)
+	defer cancel()
+	return a.audit.List(ctx, db, topic, cursor, pageSize)
 }
 
 // GetCounts reads live counts from ARM; they are never cached.

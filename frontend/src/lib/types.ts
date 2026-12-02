@@ -2,7 +2,7 @@
 // classes with a runtime constructor; these are plain shapes, which is all the
 // UI needs and keeps reactive state cheap to copy.
 
-export type EntityKind = "queue" | "subscription";
+export type EntityKind = "queue" | "subscription" | "history";
 
 export interface EntityRef {
   namespace: string;
@@ -116,11 +116,18 @@ export interface Message {
   bodySize: number;
   locked: boolean;
   lockToken: string;
+  auditId?: string;
 }
 
 export interface PeekPage {
   messages: Message[] | null;
   nextSequence: number;
+  exhausted: boolean;
+}
+
+export interface AuditPage {
+  messages: Message[] | null;
+  cursor: string;
   exhausted: boolean;
 }
 
@@ -189,6 +196,7 @@ export interface Template {
 
 /** entityKey matches the Go side's identity, including the dead-letter flag. */
 export function entityKey(ref: EntityRef): string {
+  if (ref.kind === "history") return `${ref.namespace}|h:${ref.topic}`;
   return ref.kind === "queue"
     ? `${ref.namespace}|q:${ref.name}:${ref.deadLetter}`
     : `${ref.namespace}|s:${ref.topic}/${ref.name}:${ref.deadLetter}`;
@@ -196,6 +204,7 @@ export function entityKey(ref: EntityRef): string {
 
 /** entityLabel renders a ref the way Service Bus addresses it. */
 export function entityLabel(ref: EntityRef): string {
+  if (ref.kind === "history") return `${ref.topic}/History`;
   const base =
     ref.kind === "queue" ? ref.name : `${ref.topic}/Subscriptions/${ref.name}`;
   return ref.deadLetter ? `${base}/$DeadLetterQueue` : base;

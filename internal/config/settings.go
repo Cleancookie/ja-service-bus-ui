@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 )
 
@@ -24,6 +25,8 @@ const (
 	MaxAnimationK  = 4
 	maxHotkeyIDs   = 200
 	maxChordsPerID = 4
+
+	DefaultAuditEndpoint = "https://tal-audit-log-production.documents.azure.com:443/"
 
 	DefaultSidebarPx = 300
 	MinSidebarPx     = 180
@@ -52,12 +55,16 @@ type Settings struct {
 	// SidebarHidden (Ctrl+B) and DetailHidden (Ctrl+→) slide those panes away.
 	SidebarHidden bool `json:"sidebarHidden"`
 	DetailHidden  bool `json:"detailHidden"`
+	// AuditCosmosEndpoint is the Cosmos account holding the message audit log.
+	// Empty disables the History nodes.
+	AuditCosmosEndpoint string `json:"auditCosmosEndpoint"`
 }
 
 func DefaultSettings() Settings {
 	return Settings{
 		Theme: DefaultTheme, FontSizePx: DefaultFontPx, Hotkeys: map[string][]string{},
 		SidebarWidthPx: DefaultSidebarPx, DetailWidthPx: DefaultDetailPx,
+		AuditCosmosEndpoint: DefaultAuditEndpoint,
 	}
 }
 
@@ -79,6 +86,7 @@ func (s Settings) clamp() Settings {
 	if a := s.AnimationScale; a != nil && !(*a >= 0 && *a <= MaxAnimationK) {
 		s.AnimationScale = nil
 	}
+	s.AuditCosmosEndpoint = strings.TrimSpace(s.AuditCosmosEndpoint)
 	hk := map[string][]string{}
 	for id, chords := range s.Hotkeys {
 		if len(hk) >= maxHotkeyIDs {

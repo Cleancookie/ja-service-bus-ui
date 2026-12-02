@@ -4,6 +4,7 @@
 
 import * as App from "../../wailsjs/go/main/App";
 import type {
+  AuditPage,
   AuthInfo,
   AzSubscription,
   Counts,
@@ -54,6 +55,10 @@ export const getProperties = (target: PropsTarget) =>
 
 export const listRules = (namespace: string, topic: string, subscription: string) =>
   App.ListRules(namespace, topic, subscription).then(cast<Rule[]>);
+
+export const auditDatabases = () => App.AuditDatabases().then(cast<string[]>);
+export const auditList = (db: string, topic: string, cursor: string, pageSize: number) =>
+  App.AuditList(db, topic, cursor, pageSize).then(cast<AuditPage>);
 
 export const peek = (ref: EntityRef, fromSequence: number, count: number) =>
   App.Peek(cast<any>(ref), fromSequence, count).then(cast<PeekPage>);

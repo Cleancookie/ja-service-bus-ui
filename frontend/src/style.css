@@ -1426,6 +1426,10 @@ table.props td.v.empty {
   align-items: center;
   gap: 0.6rem;
 }
+.set-ctl input[type="text"] {
+  flex: 1;
+  min-width: 18rem;
+}
 .set-ctl input[type="range"] {
   flex: 1;
   accent-color: var(--color-accent);

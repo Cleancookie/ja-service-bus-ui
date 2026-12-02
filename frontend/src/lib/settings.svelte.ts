@@ -16,6 +16,8 @@ export interface Settings {
   detailWidthPx: number;
   sidebarHidden: boolean;
   detailHidden: boolean;
+  /** Cosmos account with the message audit log; empty hides the History nodes. */
+  auditCosmosEndpoint: string;
 }
 
 /** Dragged pane widths in px. Mirrored in internal/config/settings.go clamp(). */
@@ -25,6 +27,7 @@ export const PANE_LIMITS = {
 } as const;
 export type PaneWidthField = keyof typeof PANE_LIMITS;
 
+export const AUDIT_ENDPOINT_DEFAULT = "https://tal-audit-log-production.documents.azure.com:443/";
 export const FONT_DEFAULT = 16;
 export const FONT_MIN = 10;
 export const FONT_MAX = 28;
@@ -42,6 +45,7 @@ const defaults = (): Settings => ({
   detailWidthPx: PANE_LIMITS.detailWidthPx.default,
   sidebarHidden: false,
   detailHidden: false,
+  auditCosmosEndpoint: AUDIT_ENDPOINT_DEFAULT,
 });
 
 function sane(raw: Partial<Settings> | null | undefined): Settings {
@@ -57,6 +61,7 @@ function sane(raw: Partial<Settings> | null | undefined): Settings {
   }
   s.sidebarHidden = !!s.sidebarHidden;
   s.detailHidden = !!s.detailHidden;
+  s.auditCosmosEndpoint = typeof s.auditCosmosEndpoint === "string" ? s.auditCosmosEndpoint.trim() : d.auditCosmosEndpoint;
   return s;
 }
 

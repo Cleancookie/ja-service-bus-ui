@@ -5,6 +5,7 @@
   import { app, currentTarget, openInPortal, resetMessages, toast, withBusy } from "./lib/state.svelte";
   import { entries, findNamespace, reload, restore, revealEntry, tree, type Entry, type Selection } from "./lib/tree.svelte";
   import { count } from "./lib/format";
+  import { loadHistory } from "./lib/history";
   import { entityLabel, type EntityRef, type PropsTarget, type ResubmitOptions } from "./lib/types";
 
   import ConfirmDialog from "./lib/ConfirmDialog.svelte";
@@ -40,6 +41,7 @@
 
   // "info" swaps the message list for the selected entity's ARM properties.
   let view = $state<"messages" | "info">("messages");
+  let isHistory = $derived(app.selected?.kind === "history");
   let selectedTarget = $derived(app.selected ? currentTarget() : null);
   let dlReason = $state("Removed via ja-service-bus-ui");
   let dlDescription = $state("");
@@ -162,6 +164,7 @@
       const sel = app.selected;
       if (
         sel &&
+        sel.kind !== "history" &&
         ev &&
         ev.namespace === sel.namespace &&
         ev.name === (sel.kind === "queue" ? sel.name : sel.topic)
@@ -209,7 +212,12 @@
     app.infoOnly = null;
     app.counts = null;
     resetMessages();
-    fetchCounts();
+    if (sel.kind === "history") {
+      view = "messages";
+      loadHistory(true);
+    } else {
+      fetchCounts();
+    }
   }
 
   function showMessages(deadLetter: boolean) {
@@ -218,11 +226,11 @@
   }
 
   function showProperties(target: PropsTarget, path: string[], sel?: Selection) {
-    if (sel) {
+    if (sel && sel.kind !== "history") {
       selectEntity(sel);
       view = "info";
     } else {
-      app.infoOnly = { target, path };
+      app.infoOnly = { target, path: sel ? path.slice(0, -1) : path };
     }
   }
 
@@ -234,12 +242,13 @@
 
   function refresh() {
     loadPage(true);
-    fetchCounts();
+    if (!isHistory) fetchCounts();
   }
 
   async function loadPage(reset: boolean) {
     const ref = app.selected;
     if (!ref) return;
+    if (ref.kind === "history") return loadHistory(reset);
 
     app.messagesLoading = true;
     try {
@@ -483,6 +492,9 @@
           {/each}
         </div>
         <div class="countbar">
+          {#if isHistory}
+            <span class="dim">🕘 History · read-only audit log</span>
+          {:else}
           <span class="seg">
             <button class:on={view === "messages" && !app.selected.deadLetter} onclick={() => showMessages(false)}>
               Active <strong>{app.counts ? count(app.counts.active) : "–"}</strong>
@@ -493,6 +505,7 @@
             </button>
             <button class:on={view === "info"} onclick={() => (view = "info")}>Properties</button>
           </span>
+          {/if}
         </div>
         {#if view === "info" && selectedTarget}
           <EntityInfo target={selectedTarget} />
@@ -510,6 +523,7 @@
             title="Messages per page"
           />
 
+          {#if !isHistory}
           <span class="sep"></span>
 
           <button class="tiny" onclick={lockMessages} disabled={app.busy}>
@@ -571,17 +585,20 @@
           >
             ↻ Resubmit
           </button>
+          {/if}
 
           <span class="grow"></span>
 
-          {#if app.selected.kind === "subscription" && !app.selected.deadLetter}
-            <button class="ghost tiny" onclick={() => (dialog = { kind: "rules" })}>
-              Filters
+          {#if !isHistory}
+            {#if app.selected.kind === "subscription" && !app.selected.deadLetter}
+              <button class="ghost tiny" onclick={() => (dialog = { kind: "rules" })}>
+                Filters
+              </button>
+            {/if}
+            <button class="tiny danger" onclick={() => (dialog = { kind: "purge" })}>
+              Purge
             </button>
           {/if}
-          <button class="tiny danger" onclick={() => (dialog = { kind: "purge" })}>
-            Purge
-          </button>
 
           <input
             class="search"
