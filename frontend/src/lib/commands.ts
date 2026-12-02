@@ -33,6 +33,7 @@ export const COMMANDS: CommandDef[] = [
   { id: "zoom:in", title: "Zoom in", shortcut: "Ctrl+= / Ctrl+Plus / Ctrl+Shift+Plus", keywords: "font size bigger larger", overModals: true },
   { id: "zoom:out", title: "Zoom out", shortcut: "Ctrl+- / Ctrl+Shift+_", keywords: "font size smaller", overModals: true },
   { id: "zoom:reset", title: "Reset zoom", shortcut: "Ctrl+0", keywords: "font size default", overModals: true },
+  { id: "toast:test", title: "Show test toasts", keywords: "notification debug demo info success warn error" },
   { id: "app:signout", title: "Sign out", keywords: "logout account", when: signedIn },
 ];
 

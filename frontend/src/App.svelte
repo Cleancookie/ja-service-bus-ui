@@ -117,6 +117,12 @@
       "zoom:out": () => zoomBy(-1),
       "zoom:reset": zoomReset,
       "app:signout": () => void signOut(),
+      "toast:test": () => {
+        toast("info", "Test info toast");
+        toast("success", "Test success toast", "Production / crm-prod / orders");
+        toast("warn", "Test warning toast", "Shown for 8 seconds");
+        toast("error", "Test error toast", "Errors stay until dismissed");
+      },
     }),
   );
 

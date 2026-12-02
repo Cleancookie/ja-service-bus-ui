@@ -906,56 +906,133 @@ table.props td.v.empty {
 
 .toasts {
   position: fixed;
+  right: 16px;
   bottom: 36px;
-  right: 14px;
+  z-index: 200;
+  width: min(34rem, 90vw);
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
-  z-index: 200;
-  max-width: 460px;
+}
+
+.toast-scroll {
+  width: 100%;
+  max-height: calc(100vh - 5rem);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.toast-stack {
+  position: relative;
+  width: 100%;
+  transition: height calc(200ms * var(--motion)) var(--ease-snap);
 }
 
 .toast {
-  background: var(--color-elevated);
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  transform-origin: top;
   border: 1px solid var(--border);
-  border-left-width: 3px;
-  border-radius: var(--radius);
-  padding: 9px 12px;
+  border-radius: 1rem;
+  background: var(--color-elevated);
   box-shadow: var(--shadow-lg);
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  animation: slide-in calc(260ms * var(--motion)) var(--ease-spring) both;
-}
-
-
-.toast.success {
-  border-left-color: var(--green);
+  transition:
+    transform calc(300ms * var(--motion)) var(--ease-snap),
+    height calc(300ms * var(--motion)) var(--ease-snap),
+    opacity calc(300ms * var(--motion)) var(--ease-snap);
 }
 
 .toast.error {
-  border-left-color: var(--red);
+  border-color: var(--color-danger);
+  background: var(--color-danger-dim);
 }
 
 .toast.warn {
-  border-left-color: var(--amber);
+  border-color: var(--color-warn);
+  background: var(--color-warn-dim);
 }
 
-.toast.info {
-  border-left-color: var(--accent);
+.toast-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0.75rem 1rem;
+  animation: slide-in calc(260ms * var(--motion)) var(--ease-spring) both;
+  transition: opacity calc(200ms * var(--motion));
 }
 
-.toast .body {
+.toast-body.behind {
+  opacity: 0;
+}
+
+.toast-text {
   flex: 1;
   min-width: 0;
-}
-
-.toast .detail {
-  color: var(--muted);
-  margin-top: 3px;
   font-family: var(--mono);
+  line-height: 1.6;
   word-break: break-word;
   user-select: text;
+}
+
+.toast.error .toast-text {
+  color: var(--color-danger);
+}
+
+.toast-text .detail {
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.toast-count {
+  flex-shrink: 0;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--border);
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.toast-btn,
+.toast-x {
+  flex-shrink: 0;
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--muted);
+}
+
+.toast-btn {
+  border: 1px solid var(--color-border-strong);
+}
+
+.toast-x {
+  border: none;
+}
+
+.toast-btn:hover,
+.toast-x:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.toast-clear {
+  padding: 0.1rem 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-elevated);
+  color: var(--muted);
+  font-weight: 700;
+  box-shadow: var(--shadow-md);
+  animation: fade-in calc(140ms * var(--motion)) var(--ease-snap) both;
+}
+
+.toast-clear:hover {
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 /* --- connect screen ----------------------------------------------------- */
@@ -1267,6 +1344,7 @@ table.props td.v.empty {
 }
 
 .goto-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1277,10 +1355,6 @@ table.props td.v.empty {
   padding: 8px 12px;
   border-radius: var(--radius-xl);
   box-shadow: none;
-}
-
-.goto-row.on {
-  background: var(--bg-active);
 }
 
 .goto-path {
@@ -1565,9 +1639,16 @@ table.props td.v.empty {
   background: color-mix(in srgb, var(--color-accent-dim) 30%, transparent);
 }
 
-/* Table rows are square, and a held arrow key should not trail. */
+/* Table rows are square. */
 .table-scroll .highlight-pill {
   border-radius: 0;
+}
+
+/* Lists driven by held arrow keys glide faster and without overshoot, like
+   ja-db's grid: a pill trailing a 33ms key repeat reads as lag. */
+.table-scroll .highlight-pill-moves,
+.goto-list .highlight-pill-moves {
+  --glide: calc(130ms * var(--motion)) var(--ease-snap);
 }
 
 /* Focus lands on these only when a pane closes around it. */

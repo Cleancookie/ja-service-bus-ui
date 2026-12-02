@@ -9,6 +9,10 @@ export interface Toast {
   text: string;
   detail?: string;
   action?: ToastAction;
+  /** Times raised while on screen. */
+  count: number;
+  /** When its timer last started; a repeat or a resume restarts it. */
+  at: number;
 }
 
 export interface ToastAction {
@@ -17,6 +21,27 @@ export interface ToastAction {
 }
 
 let nextToastId = 1;
+
+/**
+ * A repeat of a toast on screen bumps its count instead of stacking a copy, so
+ * a failing loop cannot bury everything. The repeat moves to the front.
+ */
+function addToast(list: Toast[], t: Toast): Toast[] {
+  const same = t.action
+    ? undefined
+    : list.find((o) => !o.action && o.kind === t.kind && o.text === t.text && o.detail === t.detail);
+  if (!same) return [...list, t];
+  return [...list.filter((o) => o !== same), { ...same, count: same.count + 1, at: t.at }];
+}
+
+/**
+ * How long a toast stays, or null to stay until dismissed. Errors usually
+ * carry a line worth reading; an action must still be there when looked for.
+ */
+export function toastLifetime(t: Toast): number | null {
+  if (t.kind === "error" || t.action) return null;
+  return t.kind === "warn" ? 8000 : 4000;
+}
 
 export const app = $state({
   auth: { signedIn: false, account: "", tenantId: "", logPath: "" } as AuthInfo,
@@ -59,19 +84,16 @@ export function toast(
   detail?: string,
   action?: ToastAction,
 ): void {
-  const entry: Toast = { id: nextToastId++, kind, text, detail, action };
-  app.toasts.push(entry);
+  const entry: Toast = { id: nextToastId++, kind, text, detail, action, count: 1, at: Date.now() };
+  app.toasts = addToast(app.toasts, entry);
+}
 
-  // Errors stay until dismissed: they usually carry a line worth reading.
-  // Actionable toasts stay too, so the button is still there when the user looks.
-  if (kind !== "error" && !action) {
-    setTimeout(() => dismissToast(entry.id), kind === "warn" ? 8000 : 4000);
-  }
+export function dismissAllToasts(): void {
+  app.toasts = [];
 }
 
 export function dismissToast(id: number): void {
-  const i = app.toasts.findIndex((t) => t.id === id);
-  if (i >= 0) app.toasts.splice(i, 1);
+  app.toasts = app.toasts.filter((t) => t.id !== id);
 }
 
 /** resetMessages clears the browsing state when the selected entity changes. */

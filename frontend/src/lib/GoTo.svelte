@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { highlight } from "./highlight";
   import { tick } from "svelte";
   import { entries, type Entry } from "./tree.svelte";
   import { matchPositions, rankCandidates } from "./fuzzy";
@@ -112,14 +113,15 @@
         aria-label={mode === "go" ? "Go to" : "Run a command"}
       />
     </div>
-    <div class="goto-list" bind:this={list}>
+    <div class="goto-list" bind:this={list} use:highlight>
       {#if results.length === 0}
         <div class="goto-empty">Nothing matches</div>
       {/if}
       {#each results as { item }, i (item.rowId)}
         <button
           class="goto-row"
-          class:on={i === selected}
+          data-item
+          data-highlight={i === selected || undefined}
           data-index={i}
           onclick={() => run(item)}
           onmouseenter={() => (selected = i)}
