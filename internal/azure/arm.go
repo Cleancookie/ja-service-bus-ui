@@ -2,6 +2,7 @@ package azure
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -247,43 +248,54 @@ func (a *ARM) ListTopicSubscriptions(ctx context.Context, namespaceID, topic str
 	})
 }
 
-// Counts reads live message counts. They are deliberately never cached.
-func (a *ARM) Counts(ctx context.Context, namespaceID string, ref sb.EntityRef) (*sb.Counts, error) {
-	start := time.Now()
+// getEntity reads a queue or subscription from ARM, returning the raw model
+// and its count details.
+func (a *ARM) getEntity(ctx context.Context, namespaceID string, ref sb.EntityRef) (any, *armservicebus.MessageCountDetails, error) {
 	sub, rg, ns, err := parseNS(namespaceID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var d *armservicebus.MessageCountDetails
 	switch ref.Kind {
 	case sb.KindQueue:
 		client, err := armservicebus.NewQueuesClient(sub, a.cred, nil)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		res, err := client.Get(ctx, rg, ns, ref.Name, nil)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
+		var d *armservicebus.MessageCountDetails
 		if res.Properties != nil {
 			d = res.Properties.CountDetails
 		}
+		return res.SBQueue, d, nil
 	case sb.KindSubscription:
 		client, err := armservicebus.NewSubscriptionsClient(sub, a.cred, nil)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		res, err := client.Get(ctx, rg, ns, ref.Topic, ref.Name, nil)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
+		var d *armservicebus.MessageCountDetails
 		if res.Properties != nil {
 			d = res.Properties.CountDetails
 		}
+		return res.SBSubscription, d, nil
 	default:
-		return nil, fmt.Errorf("unknown entity kind %q", ref.Kind)
+		return nil, nil, fmt.Errorf("unknown entity kind %q", ref.Kind)
 	}
+}
 
+// Counts reads live message counts. They are deliberately never cached.
+func (a *ARM) Counts(ctx context.Context, namespaceID string, ref sb.EntityRef) (*sb.Counts, error) {
+	start := time.Now()
+	_, d, err := a.getEntity(ctx, namespaceID, ref)
+	if err != nil {
+		return nil, err
+	}
 	out := &sb.Counts{}
 	if d != nil {
 		out.Active = num(d.ActiveMessageCount)
@@ -295,6 +307,93 @@ func (a *ARM) Counts(ctx context.Context, namespaceID string, ref sb.EntityRef) 
 	}
 	slog.Info("arm counts", "namespace", ref.Namespace, "entity", ref.Path(), "active", out.Active, "dead_letter", out.DeadLetter, "duration_ms", time.Since(start).Milliseconds())
 	return out, nil
+}
+
+// PropsTarget names any ARM resource the UI can show properties for. Kind is
+// namespace, topic, queue or subscription; Topic is set for a subscription.
+type PropsTarget struct {
+	NamespaceID string `json:"nsId"`
+	Kind        string `json:"kind"`
+	Topic       string `json:"topic"`
+	Name        string `json:"name"`
+}
+
+// PropsSection is one ARM resource exactly as the service returns it.
+type PropsSection struct {
+	Title    string         `json:"title"`
+	Resource map[string]any `json:"resource"`
+}
+
+// Properties reads the target's ARM resource. A subscription also returns its
+// parent topic, since that is where defaults such as TTL come from. Never cached.
+func (a *ARM) Properties(ctx context.Context, t PropsTarget) ([]PropsSection, error) {
+	start := time.Now()
+	sub, rg, ns, err := parseNS(t.NamespaceID)
+	if err != nil {
+		return nil, err
+	}
+	var out []PropsSection
+	add := func(title string, v any) error {
+		m, err := toMap(v)
+		if err == nil {
+			out = append(out, PropsSection{Title: title, Resource: m})
+		}
+		return err
+	}
+	topic := func(name string) error {
+		client, err := armservicebus.NewTopicsClient(sub, a.cred, nil)
+		if err != nil {
+			return err
+		}
+		res, err := client.Get(ctx, rg, ns, name, nil)
+		if err != nil {
+			return err
+		}
+		return add("Topic "+name, res.SBTopic)
+	}
+
+	switch t.Kind {
+	case "namespace":
+		client, err := armservicebus.NewNamespacesClient(sub, a.cred, nil)
+		if err == nil {
+			var res armservicebus.NamespacesClientGetResponse
+			if res, err = client.Get(ctx, rg, ns, nil); err == nil {
+				err = add("Namespace "+ns, res.SBNamespace)
+			}
+		}
+	case "topic":
+		err = topic(t.Name)
+	case "queue", "subscription":
+		var v any
+		v, _, err = a.getEntity(ctx, t.NamespaceID, sb.EntityRef{Kind: sb.EntityKind(t.Kind), Topic: t.Topic, Name: t.Name})
+		if err == nil {
+			title := "Queue " + t.Name
+			if t.Kind == "subscription" {
+				title = "Subscription " + t.Name
+			}
+			if err = add(title, v); err == nil && t.Kind == "subscription" {
+				err = topic(t.Topic)
+			}
+		}
+	default:
+		err = fmt.Errorf("unknown kind %q", t.Kind)
+	}
+	if err != nil {
+		return nil, err
+	}
+	slog.Info("arm properties", "namespace", ns, "kind", t.Kind, "topic", t.Topic, "name", t.Name, "sections", len(out), "duration_ms", time.Since(start).Milliseconds())
+	return out, nil
+}
+
+// toMap round-trips an SDK model through its JSON form so the UI sees every
+// field the service returns without this code naming them.
+func toMap(v any) (map[string]any, error) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil, err
+	}
+	var m map[string]any
+	return m, json.Unmarshal(b, &m)
 }
 
 // ListKeys returns a connection string for a Listen+Send namespace policy,

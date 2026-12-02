@@ -42,6 +42,10 @@ export function GetCounts(arg1) {
   return window['go']['main']['App']['GetCounts'](arg1);
 }
 
+export function GetProperties(arg1) {
+  return window['go']['main']['App']['GetProperties'](arg1);
+}
+
 export function GetSettings() {
   return window['go']['main']['App']['GetSettings']();
 }

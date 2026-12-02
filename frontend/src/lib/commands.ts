@@ -1,6 +1,6 @@
 // The command registry. Every keyboard-reachable action has an id, a title and
 // a default chord; users override chords in Settings (settings.hotkeys).
-import { app } from "./state.svelte";
+import { app, currentTarget } from "./state.svelte";
 import { settings } from "./settings.svelte";
 import { chord, parseShortcut } from "./hotkeys";
 
@@ -29,6 +29,7 @@ export const COMMANDS: CommandDef[] = [
   { id: "pane:left", title: "Toggle sidebar", shortcut: "Ctrl+B / Ctrl+←", keywords: "left pane panel show hide tree", when: signedIn },
   { id: "pane:right", title: "Toggle message detail", shortcut: "Ctrl+→", keywords: "right pane panel show hide body properties", when: hasSelection },
   { id: "sidebar:filter", title: "Focus sidebar filter", shortcut: "Ctrl+L", keywords: "search find", when: signedIn },
+  { id: "azure:open", title: "Open in Azure portal", keywords: "portal browser link resource blade", when: () => !!currentTarget() },
   { id: "message:send", title: "Send message", shortcut: "Ctrl+Shift+M", keywords: "publish new", when: hasSelection },
   { id: "zoom:in", title: "Zoom in", shortcut: "Ctrl+= / Ctrl+Plus / Ctrl+Shift+Plus", keywords: "font size bigger larger", overModals: true },
   { id: "zoom:out", title: "Zoom out", shortcut: "Ctrl+- / Ctrl+Shift+_", keywords: "font size smaller", overModals: true },

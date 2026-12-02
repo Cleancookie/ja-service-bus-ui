@@ -25,6 +25,8 @@ export function DownloadUpdate():Promise<selfupdate.Release>;
 
 export function GetCounts(arg1:sb.EntityRef):Promise<sb.Counts>;
 
+export function GetProperties(arg1:azure.PropsTarget):Promise<Array<azure.PropsSection>>;
+
 export function GetSettings():Promise<config.Settings>;
 
 export function HeldMessages(arg1:sb.EntityRef):Promise<Array<sb.Message>>;

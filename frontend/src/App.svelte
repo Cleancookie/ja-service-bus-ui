@@ -2,10 +2,10 @@
   import { tick } from "svelte";
   import { EventsOn } from "../wailsjs/runtime/runtime";
   import * as api from "./lib/api";
-  import { app, resetMessages, toast, withBusy } from "./lib/state.svelte";
+  import { app, currentTarget, openInPortal, resetMessages, toast, withBusy } from "./lib/state.svelte";
   import { entries, findNamespace, reload, restore, revealEntry, tree, type Entry, type Selection } from "./lib/tree.svelte";
   import { count } from "./lib/format";
-  import { entityLabel, type EntityRef, type ResubmitOptions } from "./lib/types";
+  import { entityLabel, type EntityRef, type PropsTarget, type ResubmitOptions } from "./lib/types";
 
   import ConfirmDialog from "./lib/ConfirmDialog.svelte";
   import MessageDetail from "./lib/MessageDetail.svelte";
@@ -19,6 +19,7 @@
   import Pane from "./lib/Pane.svelte";
   import GoTo from "./lib/GoTo.svelte";
   import Sidebar from "./lib/Sidebar.svelte";
+  import EntityInfo from "./lib/EntityInfo.svelte";
   import SignIn from "./lib/SignIn.svelte";
   import Toasts from "./lib/Toasts.svelte";
   import { checkForUpdate, installUpdate, update } from "./lib/update.svelte";
@@ -36,6 +37,10 @@
   let dialog = $state<Dialog>({ kind: "none" });
   let scanLimit = $state(1000);
   let lockCount = $state(10);
+
+  // "info" swaps the message list for the selected entity's ARM properties.
+  let view = $state<"messages" | "info">("messages");
+  let selectedTarget = $derived(app.selected ? currentTarget() : null);
   let dlReason = $state("Removed via ja-service-bus-ui");
   let dlDescription = $state("");
 
@@ -102,8 +107,12 @@
         dialog = dialog.kind === "settings" ? { kind: "none" } : { kind: "settings" };
       },
       "messages:refresh": refresh,
-      "messages:toggle-dlq": () => app.selected && setDeadLetter(!app.selected.deadLetter),
+      "messages:toggle-dlq": () => app.selected && showMessages(!app.selected.deadLetter),
       "tree:reload": () => void reload(),
+      "azure:open": () => {
+        const t = currentTarget();
+        if (t) openInPortal(t);
+      },
       "pane:left": () => void setPane("left", settings.sidebarHidden),
       "pane:right": () => void setPane("right", settings.detailHidden),
       "sidebar:filter": async () => {
@@ -197,9 +206,24 @@
       deadLetter: false,
     };
     app.ctx = { subName: sub?.name ?? "", nsName: ns.name, nsId: sel.nsId };
+    app.infoOnly = null;
     app.counts = null;
     resetMessages();
     fetchCounts();
+  }
+
+  function showMessages(deadLetter: boolean) {
+    view = "messages";
+    setDeadLetter(deadLetter);
+  }
+
+  function showProperties(target: PropsTarget, path: string[], sel?: Selection) {
+    if (sel) {
+      selectEntity(sel);
+      view = "info";
+    } else {
+      app.infoOnly = { target, path };
+    }
   }
 
   function setDeadLetter(deadLetter: boolean) {
@@ -456,11 +480,19 @@
 {:else}
   <div class="workspace">
     <Pane side="left" field="sidebarWidthPx" hidden={settings.sidebarHidden} label="Resize the sidebar">
-      <Sidebar onselect={selectEntity} />
+      <Sidebar onselect={selectEntity} onproperties={showProperties} />
     </Pane>
 
     <div class="main" tabindex="-1">
-      {#if !app.selected}
+      {#if app.infoOnly}
+        <div class="crumbs">
+          {#each app.infoOnly.path as c, i}
+            {#if i > 0}<span class="sepc">›</span>{/if}
+            <span class:last={i === app.infoOnly.path.length - 1}>{c}</span>
+          {/each}
+        </div>
+        <EntityInfo target={app.infoOnly.target} />
+      {:else if !app.selected}
         <div class="empty">
           <div class="big">◧</div>
           <div>Pick a queue or subscription</div>
@@ -478,15 +510,19 @@
         </div>
         <div class="countbar">
           <span class="seg">
-            <button class:on={!app.selected.deadLetter} onclick={() => setDeadLetter(false)}>
+            <button class:on={view === "messages" && !app.selected.deadLetter} onclick={() => showMessages(false)}>
               Active <strong>{app.counts ? count(app.counts.active) : "–"}</strong>
             </button>
-            <button class:on={app.selected.deadLetter} onclick={() => setDeadLetter(true)}>
+            <button class:on={view === "messages" && app.selected.deadLetter} onclick={() => showMessages(true)}>
               Dead-letter
               <strong class:warn={(app.counts?.deadLetter ?? 0) > 0}>{app.counts ? count(app.counts.deadLetter) : "–"}</strong>
             </button>
+            <button class:on={view === "info"} onclick={() => (view = "info")}>Properties</button>
           </span>
         </div>
+        {#if view === "info" && selectedTarget}
+          <EntityInfo target={selectedTarget} />
+        {:else}
         <div class="toolbar">
           <button class="tiny" onclick={refresh} disabled={app.messagesLoading}>
             ⟳ Refresh
@@ -588,6 +624,7 @@
             <MessageDetail />
           </Pane>
         </div>
+        {/if}
       {/if}
     </div>
   </div>

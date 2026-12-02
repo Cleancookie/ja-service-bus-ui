@@ -1,3 +1,5 @@
+import type { PropsTarget } from "./types";
+
 /** Display helpers. Kept out of components so the table and the detail pane
     render timestamps and sizes identically. */
 
@@ -82,4 +84,26 @@ export function stringifyValue(v: unknown): string {
   if (v === null || v === undefined) return "null";
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
+}
+
+/** duration renders an ISO 8601 duration (PT1M, P14D) as "1m", "14d".
+    .NET's TimeSpan.MaxValue, which ARM uses for "no limit", reads as "never". */
+export function duration(iso: string): string | null {
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?)?$/.exec(iso);
+  if (!m || iso === "P" || iso === "PT") return null;
+  const [d, h, min, s] = m.slice(1).map((x) => Number(x ?? 0));
+  if (d >= 10675199) return "never";
+  const parts = [d && `${d}d`, h && `${h}h`, min && `${min}m`, s && `${+s.toFixed(3)}s`].filter(Boolean);
+  return parts.length ? parts.join(" ") : "0s";
+}
+
+/** portalUrl links a tree node to its blade in the Azure portal. */
+export function portalUrl(t: PropsTarget): string {
+  const path = {
+    namespace: "",
+    topic: `/topics/${t.name}`,
+    queue: `/queues/${t.name}`,
+    subscription: `/topics/${t.topic}/subscriptions/${t.name}`,
+  }[t.kind];
+  return `https://portal.azure.com/#resource${t.nsId}${path}`;
 }

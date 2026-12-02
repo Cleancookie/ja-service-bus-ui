@@ -91,6 +91,38 @@ export namespace azure {
 	        this.sku = source["sku"];
 	    }
 	}
+	export class PropsSection {
+	    title: string;
+	    resource: Record<string, any>;
+	
+	    static createFrom(source: any = {}) {
+	        return new PropsSection(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.title = source["title"];
+	        this.resource = source["resource"];
+	    }
+	}
+	export class PropsTarget {
+	    nsId: string;
+	    kind: string;
+	    topic: string;
+	    name: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PropsTarget(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.nsId = source["nsId"];
+	        this.kind = source["kind"];
+	        this.topic = source["topic"];
+	        this.name = source["name"];
+	    }
+	}
 	export class Subscription {
 	    id: string;
 	    name: string;

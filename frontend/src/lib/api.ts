@@ -15,6 +15,8 @@ import type {
   NamespaceInfo,
   OpResult,
   PeekPage,
+  PropsSection,
+  PropsTarget,
   PurgeResult,
   ResubmitOptions,
   Rule,
@@ -46,6 +48,9 @@ export const listTopicSubscriptions = (namespaceId: string, topic: string) =>
 export const clearCache = () => App.ClearCache();
 export const getCounts = (ref: EntityRef) =>
   App.GetCounts(cast<any>(ref)).then(cast<Counts>);
+
+export const getProperties = (target: PropsTarget) =>
+  App.GetProperties(cast<any>(target)).then(cast<PropsSection[]>);
 
 export const listRules = (namespace: string, topic: string, subscription: string) =>
   App.ListRules(namespace, topic, subscription).then(cast<Rule[]>);

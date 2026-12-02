@@ -1,7 +1,9 @@
 // Shared reactive state. Svelte 5 deep-proxies a $state object, so components
 // can mutate these fields directly and every reader updates.
 
-import type { AuthInfo, Counts, EntityRef, Message, Template } from "./types";
+import type { AuthInfo, Counts, EntityRef, Message, PropsTarget, Template } from "./types";
+import { BrowserOpenURL } from "../../wailsjs/runtime/runtime";
+import { portalUrl } from "./format";
 
 export interface Toast {
   id: number;
@@ -51,6 +53,8 @@ export const app = $state({
   /** Tree context of the selection, for the breadcrumb and target pickers. */
   ctx: null as { subName: string; nsName: string; nsId: string } | null,
   counts: null as Counts | null,
+  /** Properties of a namespace or topic, shown in place of the selection. */
+  infoOnly: null as { target: PropsTarget; path: string[] } | null,
   /** False until Refresh is pressed for the current selection. */
   peeked: false,
 
@@ -121,4 +125,18 @@ export async function withBusy<T>(
     app.busy = false;
     app.busyLabel = "";
   }
+}
+
+/** The tree node the main pane is showing, if any. */
+export function currentTarget(): PropsTarget | null {
+  if (app.infoOnly) return app.infoOnly.target;
+  if (!app.selected || !app.ctx) return null;
+  const { kind, topic, name } = app.selected;
+  return { nsId: app.ctx.nsId, kind, topic, name };
+}
+
+export function openInPortal(t: PropsTarget): void {
+  const url = portalUrl(t);
+  console.info("open in portal", url);
+  BrowserOpenURL(url);
 }

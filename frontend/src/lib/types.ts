@@ -12,6 +12,21 @@ export interface EntityRef {
   deadLetter: boolean;
 }
 
+export type PropsKind = "namespace" | "topic" | "queue" | "subscription";
+
+export interface PropsTarget {
+  nsId: string;
+  kind: PropsKind;
+  topic: string;
+  name: string;
+}
+
+/** One ARM resource as the service returned it. */
+export interface PropsSection {
+  title: string;
+  resource: Record<string, unknown>;
+}
+
 export interface Counts {
   active: number;
   deadLetter: number;

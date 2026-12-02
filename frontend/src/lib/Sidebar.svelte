@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, toast } from "./state.svelte";
+  import { app, openInPortal, toast } from "./state.svelte";
   import { ClipboardSetText } from "../../wailsjs/runtime/runtime";
   import { tick } from "svelte";
   import { highlight } from "./highlight";
@@ -7,11 +7,13 @@
     tree, toggle, loadNode, reload, rootError, rootLoading, treeLoading, reveal, PATH_SEP,
     type Selection,
   } from "./tree.svelte";
+  import type { PropsTarget } from "./types";
 
   interface Props {
     onselect: (sel: Selection) => void;
+    onproperties: (target: PropsTarget, path: string[], sel?: Selection) => void;
   }
-  let { onselect }: Props = $props();
+  let { onselect, onproperties }: Props = $props();
 
   type Row = {
     id: string;
@@ -23,6 +25,7 @@
     retry?: string;
     sel?: Selection;
     path?: string[];
+    target?: PropsTarget;
   };
 
   let filter = $state("");
@@ -73,7 +76,7 @@
           entRows.push({
             id: `q|${ns.id}|${q.name}`, depth: 3, type: "queue", label: q.name,
             expandable: false, open: false, sel: mk("queue", "", q.name),
-            path: [s.name, ns.name, q.name],
+            path: [s.name, ns.name, q.name], target: { nsId: ns.id, kind: "queue", topic: "", name: q.name },
           });
         }
         for (const t of ent?.topics ?? []) {
@@ -84,12 +87,12 @@
             subs.push({
               id: `u|${ns.id}|${t.name}|${u.name}`, depth: 4, type: "subscription", label: u.name,
               expandable: false, open: false, sel: mk("subscription", t.name, u.name),
-              path: [s.name, ns.name, t.name, u.name],
+              path: [s.name, ns.name, t.name, u.name], target: { nsId: ns.id, kind: "subscription", topic: t.name, name: u.name },
             });
           }
-          entRows.push(...node(tid, { id: tid, depth: 3, type: "topic", label: t.name, expandable: true, open: false }, subs, s.name, ns.name, t.name));
+          entRows.push(...node(tid, { id: tid, depth: 3, type: "topic", label: t.name, expandable: true, open: false, target: { nsId: ns.id, kind: "topic", topic: "", name: t.name } }, subs, s.name, ns.name, t.name));
         }
-        nsRows.push(...node(nid, { id: nid, depth: 2, type: "ns", label: ns.name, expandable: true, open: false }, entRows, s.name, ns.name));
+        nsRows.push(...node(nid, { id: nid, depth: 2, type: "ns", label: ns.name, expandable: true, open: false, target: { nsId: ns.id, kind: "namespace", topic: "", name: ns.name } }, entRows, s.name, ns.name));
       }
       out.push(...node(sid, { id: sid, depth: 0, type: "sub", label: s.name, expandable: true, open: false }, nsRows, s.name));
     }
@@ -231,6 +234,13 @@
 
 {#if menu}
   <div class="ctx-menu" role="menu" style="left:{menu.x}px; top:{menu.y}px">
+    {#if menu.row.target}
+      {@const r = menu.row}
+      <button role="menuitem" onclick={() => r.target && onproperties(r.target, r.path ?? [r.label], r.sel)}>
+        View properties
+      </button>
+      <button role="menuitem" onclick={() => r.target && openInPortal(r.target)}>Open in Azure portal</button>
+    {/if}
     <button role="menuitem" onclick={() => menu && copy(menu.row.label)}>Copy name</button>
     <button role="menuitem" onclick={() => menu && copy((menu.row.path ?? [menu.row.label]).join(PATH_SEP))}>
       Copy path

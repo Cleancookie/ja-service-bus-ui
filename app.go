@@ -225,6 +225,13 @@ func (a *App) GetCounts(ref sb.EntityRef) (*sb.Counts, error) {
 	return a.arm.Counts(ctx, ns.ID, ref)
 }
 
+// GetProperties reads a resource's ARM configuration; never cached.
+func (a *App) GetProperties(t azure.PropsTarget) ([]azure.PropsSection, error) {
+	ctx, cancel := context.WithTimeout(a.context(), 30*time.Second)
+	defer cancel()
+	return a.arm.Properties(ctx, t)
+}
+
 func (a *App) ListRules(namespace, topic, subscription string) ([]sb.Rule, error) {
 	ns, err := a.findNamespace(namespace)
 	if err != nil {
