@@ -289,41 +289,11 @@ hr {
 
 /* --- app chrome --------------------------------------------------------- */
 
-.titlebar {
-  height: 38px;
-  flex: 0 0 38px;
-  display: flex;
-  align-items: center;
-  padding: 0 14px;
-  gap: 12px;
-}
-
-.titlebar .brand {
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.titlebar .brand span {
-  color: var(--accent);
-}
-
-.titlebar .ns {
-  font-family: var(--mono);
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.titlebar .spacer {
-  flex: 1;
-}
-
 .workspace {
   flex: 1;
   display: flex;
   gap: 8px;
-  padding: 0 8px;
+  padding: 8px 8px 0;
   min-height: 0;
 }
 

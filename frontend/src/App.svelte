@@ -447,32 +447,6 @@
 
 <svelte:window onkeydown={onwindowkeydown} />
 
-<div class="titlebar">
-  <span class="brand">ja-service-bus<span>-ui</span></span>
-  {#if app.selected && app.ctx}<span class="ns">{current?.path ?? app.selected.namespace}</span>{/if}
-  <span class="spacer"></span>
-  {#if update.staged}
-    <button class="tiny" onclick={installUpdate}>Restart to update</button>
-  {:else if update.release?.newer}
-    <button class="tiny" disabled={update.downloading} onclick={installUpdate}>
-      {update.downloading ? "Downloading…" : `Update ${update.release.latest}`}
-    </button>
-  {/if}
-  {#if app.auth.signedIn}
-    <button
-      class="tiny"
-      disabled={!app.selected}
-      title={app.selected ? "" : "Select a queue or subscription first"}
-      onclick={() => (dialog = { kind: "send" })}
-    >
-      ✉ Send message
-    </button>
-    <span class="ns" title={app.auth.tenantId}>{app.auth.account}</span>
-    <button class="ghost tiny" onclick={signOut}>Sign out</button>
-  {/if}
-  <button class="ghost tiny" onclick={() => (dialog = { kind: "settings" })} title="Settings (Ctrl+,)" aria-label="Settings">⚙</button>
-</div>
-
 {#if !app.authChecked}
   <div class="connect-screen"><span class="spinner"></span></div>
 {:else if !app.auth.signedIn}
@@ -642,7 +616,15 @@
       <span>Ready</span>
     {/if}
     <span class="spacer"></span>
+    {#if update.staged}
+      <button class="tiny" onclick={installUpdate}>Restart to update</button>
+    {:else if update.release?.newer}
+      <button class="tiny" disabled={update.downloading} onclick={installUpdate}>
+        {update.downloading ? "Downloading…" : `Update ${update.release.latest}`}
+      </button>
+    {/if}
     <span title="ja-service-bus-ui version">{update.version}</span>
+    <button class="ghost tiny" onclick={() => (dialog = { kind: "settings" })} title="Settings (Ctrl+,)" aria-label="Settings">⚙</button>
   </div>
 {/if}
 

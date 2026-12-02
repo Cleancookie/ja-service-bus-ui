@@ -10,7 +10,8 @@
     updateSettings,
     zoomPercent,
   } from "./settings.svelte";
-  import { COMMANDS, bindingsOf, conflictsFor, defaultBindings, type CommandDef } from "./commands";
+  import { COMMANDS, bindingsOf, conflictsFor, defaultBindings, runCommand, type CommandDef } from "./commands";
+  import { app } from "./state.svelte";
   import { chord, display, isBindable } from "./hotkeys";
 
   let { onclose }: { onclose: () => void } = $props();
@@ -176,6 +177,16 @@
       {/each}
     </div>
   </section>
+
+  {#if app.auth.signedIn}
+    <section class="set-sec">
+      <h3>Account</h3>
+      <div class="set-row">
+        <span title={app.auth.tenantId}>{app.auth.account}</span>
+        <button class="tiny" onclick={() => { onclose(); runCommand("app:signout"); }}>Sign out</button>
+      </div>
+    </section>
+  {/if}
 
   {#snippet footer()}
     <button class="primary" onclick={onclose}>Done</button>
