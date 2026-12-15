@@ -92,7 +92,10 @@ func when(v any) *time.Time {
 	}
 	t, err := time.Parse(time.RFC3339Nano, s)
 	if err != nil {
-		return nil
+		// The Functions host writes *Utc properties without a zone.
+		if t, err = time.Parse("2006-01-02T15:04:05.999999999", s); err != nil {
+			return nil
+		}
 	}
 	return &t
 }

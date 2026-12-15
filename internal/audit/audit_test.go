@@ -68,6 +68,17 @@ func TestToMessageOddlyTypedProperties(t *testing.T) {
 	}
 }
 
+func TestToMessageZonelessUtcTimes(t *testing.T) {
+	m := toMessage(parseDoc(t, `{"id":"1-2","properties":{"enqueuedTimeUtc":"2026-12-15T11:17:45.763","expiresAtUtc":"2026-12-29T11:17:45.763"}}`))
+	want := time.Date(2026, 12, 15, 11, 17, 45, 763e6, time.UTC)
+	if m.EnqueuedTime == nil || !m.EnqueuedTime.Equal(want) {
+		t.Errorf("enqueued: got %v, want %v", m.EnqueuedTime, want)
+	}
+	if m.ExpiresAt == nil {
+		t.Error("expiresAt should parse")
+	}
+}
+
 func TestCursorRoundTrip(t *testing.T) {
 	in := cursor{Month: "2026-12", Token: `{"token":"a+b/c=="}`}
 	out, err := decodeCursor(in.encode())
