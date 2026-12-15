@@ -117,6 +117,10 @@ export interface Message {
   locked: boolean;
   lockToken: string;
   auditId?: string;
+  /** The source exactly as received, unparsed. */
+  raw: string;
+  /** Source values that could not be read, by field name. */
+  unparsed?: Record<string, unknown>;
 }
 
 export interface PeekPage {

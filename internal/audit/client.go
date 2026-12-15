@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -197,7 +199,12 @@ func (c *Client) listMonth(ctx context.Context, ctr *azcosmos.ContainerClient, a
 			slog.Warn("audit document skipped", "db", db, "topic", topic, "month", pos.Month, "error", err)
 			continue
 		}
-		msgs = append(msgs, toMessage(d))
+		m := toMessage(d)
+		m.Raw = string(raw)
+		if len(m.Unparsed) > 0 {
+			slog.Warn("audit document has unreadable properties", "db", db, "topic", topic, "id", d.ID, "fields", slices.Sorted(maps.Keys(m.Unparsed)))
+		}
+		msgs = append(msgs, m)
 	}
 	slog.Info("audit query", "db", db, "topic", topic, "month", pos.Month,
 		"items", len(msgs), "ru", resp.RequestCharge, "ms", time.Since(start).Milliseconds())

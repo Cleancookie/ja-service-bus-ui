@@ -7,7 +7,12 @@
   import { initialOpen, treeKey, treeRows, treeRowsText, type TreeRow } from "./jsonTree";
   import { highlight } from "./highlight";
 
-  let { value }: { value: unknown } = $props();
+  // originals maps a row path to the source value it could not be parsed from.
+  let { value, originals }: { value: unknown; originals?: Map<string, unknown> } = $props();
+
+  const ORIGINAL_PREVIEW = 20;
+  const originalText = (v: unknown) => (typeof v === "string" ? v : JSON.stringify(v));
+  let expanded = $state<Set<string>>(new Set());
 
   let menu = $state<{ x: number; y: number; row: TreeRow } | null>(null);
 
@@ -18,6 +23,7 @@
     open = initialOpen(value);
     focusPath = "$";
     menu = null;
+    expanded = new Set();
   });
 
   let rows = $derived(treeRows(value, open));
@@ -134,7 +140,24 @@
       <span class="json-twisty" aria-hidden="true">{row.container ? (row.open ? "▾" : "▸") : ""}</span>
       {#if row.name !== null}<span class="json-key">{row.name}:</span>{/if}
       <span class="json-val">
-        {#if row.container}
+        {#if originals?.has(row.path)}
+          {@const text = originalText(originals.get(row.path))}
+          <span
+            class="json-unparsed"
+            role="button"
+            tabindex="-1"
+            title={`Could not parse - original value:\n${text}`}
+            onclick={(e) => {
+              e.stopPropagation();
+              expanded = new Set(expanded).add(row.path);
+            }}
+            onkeydown={() => {}}
+          >
+            ⚠ {expanded.has(row.path) || text.length <= ORIGINAL_PREVIEW
+              ? text
+              : `${text.slice(0, ORIGINAL_PREVIEW)}… (${text.length} chars, click to view all)`}
+          </span>
+        {:else if row.container}
           <span class="json-faint">{summarise(row.value)}</span>
         {:else if row.kind === "null"}
           <span class="json-null">null</span>
@@ -154,6 +177,11 @@
     <button role="menuitem" disabled={r.name === null} onclick={() => copy(r.name ?? "", "key")}>Copy key</button>
     <button role="menuitem" onclick={() => copy(r.path, "key path")}>Copy key path</button>
     <button role="menuitem" onclick={() => copy(jsonValueText(r.value), "value")}>Copy value</button>
+    {#if originals?.has(r.path)}
+      <button role="menuitem" onclick={() => copy(originalText(originals.get(r.path)), "original value")}>
+        Copy original value
+      </button>
+    {/if}
     <button
       role="menuitem"
       disabled={formatJson(r.value) === jsonValueText(r.value)}

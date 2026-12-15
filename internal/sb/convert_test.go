@@ -2,6 +2,7 @@ package sb
 
 import (
 	"encoding/base64"
+	"strings"
 	"testing"
 	"time"
 
@@ -153,5 +154,18 @@ func TestToMessageBinaryBodyKeepsBase64(t *testing.T) {
 	}
 	if msg.BodySize != 3 {
 		t.Errorf("body size = %d, want 3", msg.BodySize)
+	}
+}
+
+func TestToMessageRawKeepsSymbolKeyedAnnotations(t *testing.T) {
+	seq := int64(1)
+	msg := toMessage(&azservicebus.ReceivedMessage{
+		SequenceNumber: &seq,
+		RawAMQPMessage: &azservicebus.AMQPAnnotatedMessage{
+			MessageAnnotations: map[any]any{"x-opt-enqueued-time": "t"},
+		},
+	}, false)
+	if !strings.Contains(msg.Raw, `"x-opt-enqueued-time": "t"`) {
+		t.Errorf("raw = %s", msg.Raw)
 	}
 }

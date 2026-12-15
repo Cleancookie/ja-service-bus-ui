@@ -338,6 +338,8 @@ export namespace sb {
 	    locked: boolean;
 	    lockToken: string;
 	    auditId?: string;
+	    raw: string;
+	    unparsed?: Record<string, any>;
 	
 	    static createFrom(source: any = {}) {
 	        return new Message(source);
@@ -373,6 +375,8 @@ export namespace sb {
 	        this.locked = source["locked"];
 	        this.lockToken = source["lockToken"];
 	        this.auditId = source["auditId"];
+	        this.raw = source["raw"];
+	        this.unparsed = source["unparsed"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

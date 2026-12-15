@@ -10,7 +10,7 @@
   import { parseJson } from "./json";
   import JsonView from "./JsonView.svelte";
 
-  type Tab = "body" | "properties" | "system" | "raw";
+  type Tab = "body" | "properties" | "system" | "json" | "raw";
   let tab = $state<Tab>("body");
 
   let m = $derived(app.detail);
@@ -66,13 +66,22 @@
     return rows;
   });
 
-  let rawJson = $derived(m ? JSON.stringify(m, null, 2) : "");
+  // The parsed message, without the source it was parsed from.
+  let parsed = $derived.by(() => {
+    if (!m) return null;
+    const { raw: _raw, unparsed: _unparsed, ...rest } = m;
+    return rest;
+  });
+  let parsedJson = $derived(parsed ? JSON.stringify(parsed, null, 2) : "");
+  let originals = $derived(
+    new Map(Object.entries(m?.unparsed ?? {}).map(([k, v]) => [`$.${k}`, v])),
+  );
 
   // JSON bodies and the raw message render as a tree. parseJson refuses
   // documents over JSON_VIEW_MAX_CHARS and anything invalid; those fall back
   // to plain text, with the reason shown.
   let bodyParse = $derived(m?.bodyKind === "json" ? parseJson(m.body) : null);
-  let rawParse = $derived(rawJson ? parseJson(rawJson) : null);
+  let parsedParse = $derived(parsedJson ? parseJson(parsedJson) : null);
   let asText = $state(false);
 
   async function copy(text: string, what: string) {
@@ -128,6 +137,16 @@
       </div>
       <div
         class="tab"
+        class:active={tab === "json"}
+        role="button"
+        tabindex="0"
+        onclick={() => (tab = "json")}
+        onkeydown={(e) => e.key === "Enter" && (tab = "json")}
+      >
+        JSON{#if originals.size}<span class="badge" title="Values that could not be parsed">⚠ {originals.size}</span>{/if}
+      </div>
+      <div
+        class="tab"
         class:active={tab === "raw"}
         role="button"
         tabindex="0"
@@ -137,7 +156,7 @@
         Raw
       </div>
       <span style="flex:1"></span>
-      {#if (tab === "body" && bodyParse?.ok) || (tab === "raw" && rawParse?.ok)}
+      {#if (tab === "body" && bodyParse?.ok) || (tab === "json" && parsedParse?.ok)}
         <button class="ghost tiny" style="margin:4px 0" onclick={() => (asText = !asText)}>
           {asText ? "Tree" : "Text"}
         </button>
@@ -147,8 +166,8 @@
         style="margin:4px 6px"
         onclick={() =>
           copy(
-            tab === "raw" ? rawJson : tab === "body" ? m.body : rawJson,
-            tab === "body" ? "body" : "message JSON",
+            tab === "raw" ? m.raw : tab === "body" ? m.body : parsedJson,
+            tab === "body" ? "body" : tab === "raw" ? "raw message" : "message JSON",
           )}
       >
         Copy
@@ -217,13 +236,21 @@
             {/each}
           </tbody>
         </table>
-      {:else if rawParse?.ok && !asText}
-        <JsonView value={rawParse.value} />
-      {:else}
-        {#if rawParse && !rawParse.ok}
-          <div class="callout warn">Shown as text: {rawParse.reason}.</div>
+      {:else if tab === "json"}
+        {#if parsedParse?.ok && !asText}
+          <JsonView value={parsedParse.value} {originals} />
+        {:else}
+          {#if parsedParse && !parsedParse.ok}
+            <div class="callout warn">Shown as text: {parsedParse.reason}.</div>
+          {/if}
+          <pre class="payload">{parsedJson}</pre>
         {/if}
-        <pre class="payload">{rawJson}</pre>
+      {:else if m.raw}
+        <pre class="payload">{m.raw}</pre>
+      {:else}
+        <div class="empty" style="padding:20px">
+          <div>No raw source for this message</div>
+        </div>
       {/if}
     </div>
   {/if}

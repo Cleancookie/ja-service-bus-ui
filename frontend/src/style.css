@@ -1689,3 +1689,11 @@ table.props td.v.empty {
 .json-num {
   color: var(--amber);
 }
+.json-unparsed {
+  color: var(--amber);
+  font-style: italic;
+  white-space: pre-wrap;
+  word-break: break-all;
+  cursor: help;
+  border-bottom: 1px dotted var(--amber);
+}

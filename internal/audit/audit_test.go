@@ -2,6 +2,7 @@ package audit
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -62,9 +63,13 @@ func TestToMessageMissingProperties(t *testing.T) {
 }
 
 func TestToMessageOddlyTypedProperties(t *testing.T) {
-	m := toMessage(parseDoc(t, `{"id":"1-2","properties":{"sequenceNumber":"42","messageId":7,"enqueuedTimeUtc":"nope"}}`))
+	m := toMessage(parseDoc(t, `{"id":"1-2","properties":{"sequenceNumber":"42","messageId":7,"enqueuedTimeUtc":"nope","subject":true,"to":""}}`))
 	if m.SequenceNumber != 42 || m.MessageID != "7" || m.EnqueuedTime != nil {
 		t.Errorf("got %+v", m)
+	}
+	want := map[string]any{"enqueuedTime": "nope", "subject": true}
+	if !reflect.DeepEqual(m.Unparsed, want) {
+		t.Errorf("unparsed = %v, want %v", m.Unparsed, want)
 	}
 }
 

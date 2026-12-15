@@ -90,6 +90,12 @@ type Message struct {
 
 	// AuditID is the Cosmos audit document id; empty for live messages.
 	AuditID string `json:"auditId,omitempty"`
+
+	// Raw is the source as received: the Cosmos document for audit messages,
+	// the AMQP message for live ones. A string, so big numbers keep every digit.
+	Raw string `json:"raw"`
+	// Unparsed holds source values that could not be read, by field JSON name.
+	Unparsed map[string]any `json:"unparsed,omitempty"`
 }
 
 // PeekPage is one window into an entity, plus the cursor needed to continue.

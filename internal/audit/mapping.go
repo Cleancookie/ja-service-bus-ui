@@ -23,26 +23,29 @@ type doc struct {
 }
 
 func toMessage(d doc) sb.Message {
-	p := d.Properties
+	r := reader{props: d.Properties, unparsed: map[string]any{}}
 	m := sb.Message{
-		SequenceNumber: num(p["sequenceNumber"]),
-		MessageID:      str(p["messageId"]),
-		CorrelationID:  str(p["correlationId"]),
-		Subject:        str(p["subject"]),
-		ContentType:    str(p["contentType"]),
-		SessionID:      str(p["sessionId"]),
-		PartitionKey:   str(p["partitionKey"]),
-		ReplyTo:        str(p["replyTo"]),
-		ReplyToSession: str(p["replyToSessionId"]),
-		To:             str(p["to"]),
-		DeliveryCount:  uint32(num(p["deliveryCount"])),
-		EnqueuedTime:   when(p["enqueuedTimeUtc"]),
-		ExpiresAt:      when(p["expiresAtUtc"]),
-		ScheduledFor:   when(p["scheduledEnqueueTimeUtc"]),
-		TimeToLive:     str(p["timeToLive"]),
+		SequenceNumber: r.num("sequenceNumber", "sequenceNumber"),
+		MessageID:      r.str("messageId", "messageId"),
+		CorrelationID:  r.str("correlationId", "correlationId"),
+		Subject:        r.str("subject", "subject"),
+		ContentType:    r.str("contentType", "contentType"),
+		SessionID:      r.str("sessionId", "sessionId"),
+		PartitionKey:   r.str("partitionKey", "partitionKey"),
+		ReplyTo:        r.str("replyTo", "replyTo"),
+		ReplyToSession: r.str("replyToSessionId", "replyToSessionId"),
+		To:             r.str("to", "to"),
+		DeliveryCount:  uint32(r.num("deliveryCount", "deliveryCount")),
+		EnqueuedTime:   r.when("enqueuedTime", "enqueuedTimeUtc"),
+		ExpiresAt:      r.when("expiresAt", "expiresAtUtc"),
+		ScheduledFor:   r.when("scheduledEnqueueTime", "scheduledEnqueueTimeUtc"),
+		TimeToLive:     r.str("timeToLive", "timeToLive"),
 		Properties:     d.ApplicationProperties,
 		BodySize:       d.BodySize,
 		AuditID:        d.ID,
+	}
+	if len(r.unparsed) > 0 {
+		m.Unparsed = r.unparsed
 	}
 	if m.SequenceNumber == 0 {
 		// Ids are <sequenceNumber>-<enqueued ms>.
@@ -64,25 +67,56 @@ func toMessage(d doc) sb.Message {
 	return m
 }
 
-func str(v any) string {
-	switch x := v.(type) {
-	case string:
-		return x
-	case float64:
-		return strconv.FormatFloat(x, 'f', -1, 64)
-	}
-	return ""
+// reader reads document properties into Message fields, keeping any present
+// value it cannot read under the Message field's JSON name.
+type reader struct {
+	props    map[string]any
+	unparsed map[string]any
 }
 
-func num(v any) int64 {
+func (r reader) keep(field, key string, ok bool) {
+	if v := r.props[key]; !ok && v != nil && v != "" {
+		r.unparsed[field] = v
+	}
+}
+
+func (r reader) str(field, key string) string {
+	s, ok := str(r.props[key])
+	r.keep(field, key, ok)
+	return s
+}
+
+func (r reader) num(field, key string) int64 {
+	n, ok := num(r.props[key])
+	r.keep(field, key, ok)
+	return n
+}
+
+func (r reader) when(field, key string) *time.Time {
+	t := when(r.props[key])
+	r.keep(field, key, t != nil)
+	return t
+}
+
+func str(v any) (string, bool) {
+	switch x := v.(type) {
+	case string:
+		return x, true
+	case float64:
+		return strconv.FormatFloat(x, 'f', -1, 64), true
+	}
+	return "", false
+}
+
+func num(v any) (int64, bool) {
 	switch x := v.(type) {
 	case float64:
-		return int64(x)
+		return int64(x), true
 	case string:
-		n, _ := strconv.ParseInt(x, 10, 64)
-		return n
+		n, err := strconv.ParseInt(x, 10, 64)
+		return n, err == nil
 	}
-	return 0
+	return 0, false
 }
 
 func when(v any) *time.Time {

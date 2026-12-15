@@ -125,6 +125,39 @@ func toMessage(m *azservicebus.ReceivedMessage, locked bool) Message {
 	if out.BodyKind == "binary" {
 		out.BodyBase64 = base64.StdEncoding.EncodeToString(m.Body)
 	}
+	out.Raw = rawAMQP(m.RawAMQPMessage)
+	return out
+}
+
+// rawAMQP renders the AMQP message as JSON. Annotation maps are keyed by AMQP
+// symbols, which encoding/json cannot marshal, so their keys are stringified.
+func rawAMQP(a *azservicebus.AMQPAnnotatedMessage) string {
+	if a == nil {
+		return ""
+	}
+	raw, err := json.MarshalIndent(map[string]any{
+		"header":                a.Header,
+		"deliveryAnnotations":   stringKeys(a.DeliveryAnnotations),
+		"messageAnnotations":    stringKeys(a.MessageAnnotations),
+		"properties":            a.Properties,
+		"applicationProperties": a.ApplicationProperties,
+		"body":                  a.Body,
+		"footer":                stringKeys(a.Footer),
+	}, "", "  ")
+	if err != nil {
+		return fmt.Sprintf("%+v", *a)
+	}
+	return string(raw)
+}
+
+func stringKeys(in map[any]any) map[string]any {
+	if in == nil {
+		return nil
+	}
+	out := make(map[string]any, len(in))
+	for k, v := range in {
+		out[fmt.Sprint(k)] = v
+	}
 	return out
 }
 
